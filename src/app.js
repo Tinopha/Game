@@ -1,5 +1,5 @@
 /* ---------- Outils ---------- */
-const BUILD='12';
+const BUILD='13';
 /* Bibliothèques chargées seulement pour jouer à plusieurs téléphones */
 const libs={},lib=(f,g)=>window[g]?Promise.resolve():libs[f]??=new Promise((ok,ko)=>{const s=document.createElement('script');s.src=f;s.onload=ok;s.onerror=()=>{delete libs[f];s.remove();ko()};document.head.append(s)});
 const avecPeer=(f,quoi)=>lib('peerjs.min.js','Peer').then(f,()=>sheet('Pas de connexion','Internet est nécessaire pour '+quoi+'.'));
@@ -18,12 +18,14 @@ function icon(n){const s=document.createElementNS('http://www.w3.org/2000/svg','
 const btn=(label,onclick,cls='')=>h('button',{class:'btn '+cls,onclick},label);
 const link=(label,onclick)=>h('button',{class:'link',onclick},label);
 const row=(label,o={})=>h(o.onclick?'button':'div',{class:'row'+(o.off?' off':''),onclick:o.onclick,...(o.attr||{})},
-  o.n&&h('span',{class:'n'},String(o.n)),o.icon&&icon(o.icon),h('span',{class:'t'},label,o.sub&&h('small',{},o.sub)),o.right!=null&&(typeof o.right==='string'?h('span',{class:'r'},o.right):o.right));
+  o.n&&h('span',{class:'n'},String(o.n)),o.qui?avatar(o.qui):o.icon&&(o.icon==='user'?avatar(String(label).split(' (')[0]):VIG[o.icon]?vig(o.icon):icon(o.icon)),h('span',{class:'t'},label,o.sub&&h('small',{},o.sub)),o.right!=null&&(typeof o.right==='string'?h('span',{class:'r'},o.right):o.right));
 const list=(...rows)=>h('div',{class:'list'},...rows.filter(Boolean));
 
 /* ---------- Écran ---------- */
 const $app=document.getElementById('app');let tick;
-function screen({cls,kind=null,title,sub,pill,icon:ic,body=[],foot=[],left,right,center,night,keep}){
+/* Grand dessin en tête d'écran : avatar, lettre, portrait ou emblème */
+const embleme=(ic,titre)=>ic==='user'?avatar(titre.split(/ (?:était|est|devient)(?= |$)|,/)[0],'grand'):ic.startsWith('lettre_')?h('div',{class:'bloc grand','aria-hidden':'true'},ic.slice(7)):VIG[ic]?vig(ic,'grand'):h('div',{class:'badge'},icon(ic));
+function screen({cls,kind=null,title,sub,pill,icon:ic,hero,body=[],foot=[],left,right,center,night,keep}){
   clearInterval(tick);const y=scrollY;
   document.body.classList.toggle('night',!!night);
   document.querySelector('meta[name=theme-color]').content=getComputedStyle(document.body).getPropertyValue('--bg').trim();
@@ -31,7 +33,7 @@ function screen({cls,kind=null,title,sub,pill,icon:ic,body=[],foot=[],left,right
   $app.className=keep?'':'in';if(!keep){$app.className='';void $app.offsetWidth;$app.className='in'}
   UI.kind=kind;$app.classList.toggle('plein',!!cls);
   $app.replaceChildren(h('nav',{},left||h('span'),right||h('span')),
-    h('main',{class:cls||(center?'center':'')},ic&&h('div',{class:'badge'},icon(ic)),pill&&h('div',{class:'pill e'+pill},EQ[pill]),t,sub&&h('p',{},sub),...body),
+    h('main',{class:cls||(center?'center':'')},hero&&heros(hero),ic&&embleme(ic,title),pill&&h('div',{class:'pill e'+pill},EQ[pill]),!hero&&t,sub&&h('p',{},sub),...body),
     ...(foot.filter(Boolean).length?[h('footer',{},...foot)]:[]));
   if(keep)scrollTo(0,y);else{scrollTo(0,0);($app.querySelector('h1'))?.focus({preventScroll:true})}}
 function sheet(title,content,actions=[['Fermer',null,'alt']]){
@@ -43,8 +45,8 @@ const back=f=>h('button',{class:'nav',onclick:f,'aria-label':'Retour'},icon('gau
 /* Carte secrète : visible seulement tant qu'on appuie */
 function secretCard(s,seen){
   const c=h('div',{class:'secret',tabindex:0,role:'button','aria-label':'Maintenir pour révéler'},
-    h('div',{class:'in1'},icon('cadenas'),'Maintiens appuyé pour révéler'),
-    h('div',{class:'in2'},s.grille&&grid(s.grille),s.icon&&h('div',{class:'badge'},icon(s.icon)),s.big&&h('div',{class:'word'+(s.long?' long':'')},s.big),s.text&&h('p',{},s.text)));
+    h('div',{class:'in1'},h('div',{class:'dosse','aria-hidden':'true'},s.grille?icon('cadenas'):h('span',{},'?')),'Maintiens appuyé pour révéler'),
+    h('div',{class:'in2'},s.grille&&grid(s.grille),s.icon&&(VIG[s.icon]?vig(s.icon,'portrait'):h('div',{class:'badge'},icon(s.icon))),s.big&&h('div',{class:'word'+(s.long?' long':'')},s.big),s.text&&h('p',{},s.text)));
   const open=()=>{c.classList.add('open');seen?.()},shut=()=>c.classList.remove('open');
   c.onpointerdown=e=>{e.preventDefault();try{c.setPointerCapture(e.pointerId)}catch{}open()};
   c.onpointerup=c.onpointercancel=c.onlostpointercapture=c.onblur=shut;c.oncontextmenu=e=>e.preventDefault();
@@ -56,15 +58,18 @@ let G=null;
 const N=id=>G.names[id];
 const live=id=>G.ids.includes(id)&&!G.dead.has(id);
 const alive=()=>G.ids.filter(live);
-const opts=ids=>ids.map(i=>({v:i,label:N(i)}));
+const opts=ids=>ids.map(i=>({v:i,label:N(i),icon:'user'}));
 
 /* Grille de mots */
-function grid(cases,tap){return h('div',{class:'grid'},...cases.map((c,i)=>h(tap&&!c.on?'button':'div',{class:'case '+(c.c?'k'+c.c:'')+(c.on?' on':''),'aria-pressed':tap&&!c.on?'false':null,onclick:tap&&!c.on?()=>tap(i):null},c.m)))}
+function grid(cases,tap){return h('div',{class:'grid'},...cases.map((c,i)=>h(tap&&!c.on?'button':'div',{class:'case '+(c.c?'k'+c.c:'')+(c.on?' on':''),'aria-pressed':tap&&!c.on?'false':null,onclick:tap&&!c.on?()=>tap(i):null},c.on&&c.c&&vig('c'+c.c),h('span',{},c.m))))}
+/* Mots codés : ce qu'il reste à trouver à chaque équipe */
+const marque=r=>h('div',{class:'marque'},...['b','r'].map(t=>h('div',{class:'e'+t+(r.tour===t?' tour':'')},vig('c'+t),h('span',{},EQ[t]),h('b',{'aria-label':r[t]+' mots à trouver'},String(r[t])))));
 /* Cartes et tables de jeu */
-const carte=(c,tap,cls='')=>h(tap?'button':'div',{class:'carte c-'+c.c+' '+cls,'aria-pressed':tap?'false':null,'aria-label':[c.l,c.nom,TEINTE[c.c]].filter(Boolean).join(' '),onclick:tap},c.l?h('b',{class:c.l.length>2?'petit':''},c.l):icon(c.ic),c.nom&&h('small',{},c.nom));
+const carte=(c,tap,cls='')=>h(tap?'button':'div',{class:'carte c-'+c.c+' '+cls,'aria-pressed':tap?'false':null,'aria-label':[c.l,c.nom,TEINTE[c.c]].filter(Boolean).join(' '),onclick:tap},SCENE.sym[c.c]&&symbole(c.c,'ombrage'),c.l?h('b',{class:c.l.length>2?'petit':''},c.l):icon(c.ic),c.nom&&h('small',{},c.nom));
+const climat=v=>v<0?'gel':v===0?'b':v<5?'v':v<9?'j':'r';
 const ton=v=>v==null?'cache':v<0?'n':v===0?'zero':v<5?'bas':v<9?'moyen':'haut';
-const plateau=(p,tap)=>h('div',{class:'plateau'+(p.tour?' tour':'')},h('div',{class:'nom'},h('span',{},p.nom),h('span',{},String(p.total))),
-  h('div',{class:'douze'},...p.cartes.map((c,i)=>c?h(tap?'button':'div',{class:'num '+ton(c.v),'aria-pressed':tap?'false':null,'aria-label':c.v==null?'Carte cachée':String(c.v),onclick:tap?()=>tap(i):null},c.v==null?'':String(c.v).replace('-','−')):h('div',{class:'num vide'}))));
+const plateau=(p,tap)=>h('div',{class:'plateau'+(p.tour?' tour':'')},h('div',{class:'nom'},avatar(p.nom),h('span',{},p.nom),h('span',{},String(p.total))),
+  h('div',{class:'douze'},...p.cartes.map((c,i)=>c?h(tap?'button':'div',{class:'num '+ton(c.v),'aria-pressed':tap?'false':null,'aria-label':c.v==null?'Carte cachée':String(c.v),onclick:tap?()=>tap(i):null},...(c.v==null?[]:[symbole(climat(c.v),'ombrage'),h('span',{},String(c.v).replace('-','−'))])):h('div',{class:'num vide'}))));
 
 /* Brouillon du formulaire en cours : conservé si l'écran se redessine */
 let DRAFT={},hurry=null;
@@ -73,13 +78,14 @@ const stepperBox=(label,get,set,min,max,pas=1)=>{const b=h('b',{},String(get()))
 
 /* ---------- Dessin d'une vue (identique chez l'hôte et les invités) ---------- */
 function draw(v,answer,o={}){
+  ambiance(v.jeu||G?.game||S.game,v.noms||S.players.map(p=>p.name));
   if(v.table)return drawTable(v,answer,o);if(v.plateaux)return drawDouze(v,answer,o);if(v.ile)return drawIle(v,answer,o);
   const body=[],foot=[];let done=false;
   const go=x=>{if(done||!answer)return;done=true;answer(x)};let auto=null;hurry=null;
-  if(v.left!=null){let end=Date.now()+v.left,t=h('div',{class:'time',role:'timer'});
-    hurry=ms=>{end=Date.now()+ms};const upd=()=>{const s=Math.max(0,Math.ceil((end-Date.now())/1000));t.textContent=(s/60|0)+':'+String(s%60).padStart(2,'0');
+  if(v.left!=null){let end=Date.now()+v.left,tot=v.timer*1000,t=h('div',{class:'time'+(v.timer?' anneau':''),role:'timer'});
+    hurry=ms=>{end=Date.now()+ms};const upd=()=>{const s=Math.max(0,Math.ceil((end-Date.now())/1000));if(tot)t.style.setProperty('--p',Math.min(1,Math.max(0,(end-Date.now())/tot)));t.textContent=(s/60|0)+':'+String(s%60).padStart(2,'0');
       if(!s&&!t.classList.contains('end')){t.classList.add('end');navigator.vibrate?.([200,100,200])}};
-    upd();if(v.form)body.push(h('div',{class:'tete'},h('h1',{tabindex:-1,'aria-label':'Lettre '+v.lettre},v.lettre),t));else body.push(t);if(o.extend)body.push(h('div',{style:'text-align:center'},link('+ 1 minute',o.extend)));
+    upd();if(v.form)body.push(h('div',{class:'tete'},h('h1',{tabindex:-1,class:'bloc','aria-label':'Lettre '+v.lettre},v.lettre),t));else body.push(t);if(o.extend)body.push(h('div',{style:'text-align:center'},link('+ 1 minute',o.extend)));
     setTimeout(()=>{clearInterval(tick);if(t.isConnected)tick=setInterval(()=>{upd();if(auto&&Date.now()>=end)auto()},250)})}
   if(v.dire)body.push(h('div',{class:'dire'},h('small',{},'À lire à voix haute'),v.dire));
   if(v.list)body.push(h('div',{class:'gap'},list(...v.list.map((r,i)=>row(r.label,{...r,n:v.numbered&&i+1})))));
@@ -87,7 +93,7 @@ function draw(v,answer,o={}){
   if(v.secret){body.push(secretCard(v.secret,()=>ready.forEach(b=>b.disabled=false)))}
   if(v.pick){const n=v.pick.n||1;let sel=[];
     const ok=btn(v.pick.confirm||'Valider',()=>go(n===1?sel[0]:sel));ok.disabled=true;
-    const rows=v.pick.options.map(p=>{const r=row(p.label,{sub:p.sub,right:h('span',{class:'dot'},icon('check')),attr:{'aria-pressed':'false'},onclick:()=>{
+    const rows=v.pick.options.map(p=>{const r=row(p.label,{sub:p.sub,icon:p.icon,right:h('span',{class:'dot'},icon('check')),attr:{'aria-pressed':'false'},onclick:()=>{
       sel=sel.includes(p.v)?sel.filter(x=>x!==p.v):[...sel,p.v].slice(-n);
       rows.forEach((e,i)=>e.setAttribute('aria-pressed',sel.includes(v.pick.options[i].v)));ok.disabled=sel.length!==n}});return r});
     if(rows.length){body.push(h('div',{class:'gap'},list(...rows)));foot.push(ok)}
@@ -98,15 +104,17 @@ function draw(v,answer,o={}){
     const maj=()=>ok.disabled=d.some(x=>!x.trim());maj();auto=()=>go([...d]);
     body.push(h('div',{class:'gap'},list(...v.form.map((c,k)=>{const i=h('input',{type:'text',maxlength:40,autocomplete:'off',autocapitalize:'sentences',enterkeyhint:'next',value:d[k],'aria-label':c});
       i.oninput=()=>{d[k]=i.value;maj()};i.onkeydown=e=>{if(e.key==='Enter'){const all=[...document.querySelectorAll('.champ input')];(all[k+1]||i).focus();if(!all[k+1])i.blur()}};
-      return h('label',{class:'row champ'},h('small',{},c),i)}))),h('p',{class:'small'},'À la fin du temps, tes réponses partent toutes seules.'));foot.push(ok)}
-  if(v.check){let sel=[...v.check.init];body.push(h('div',{class:'gap'},list(...v.check.options.map(p=>{const r=row(p.label,{sub:p.sub,right:h('span',{class:'dot'},icon('check')),attr:{'aria-pressed':String(sel.includes(p.v))},onclick:()=>{sel=sel.includes(p.v)?sel.filter(x=>x!==p.v):[...sel,p.v];r.setAttribute('aria-pressed',sel.includes(p.v))}});return r}))));foot.push(btn(v.check.confirm,()=>go(sel)))}
-  if(v.points){const p=Object.fromEntries(v.points.map(x=>[x.v,0]));body.push(h('div',{class:'gap'},list(...v.points.map(x=>row(x.label,{right:stepperBox(x.label,()=>p[x.v],n=>p[x.v]=n,0,v.max,5)})))));foot.push(btn('Valider',()=>go(p)))}
+      return h('label',{class:'row champ'},vig(catIc(c)),h('span',{class:'t'},h('small',{},c),i))}))),h('p',{class:'small'},'À la fin du temps, tes réponses partent toutes seules.'));foot.push(ok)}
+  if(v.check){let sel=[...v.check.init];body.push(h('div',{class:'gap'},list(...v.check.options.map(p=>{const r=row(p.label,{sub:p.sub,qui:p.qui,right:h('span',{class:'dot'},icon('check')),attr:{'aria-pressed':String(sel.includes(p.v))},onclick:()=>{sel=sel.includes(p.v)?sel.filter(x=>x!==p.v):[...sel,p.v];r.setAttribute('aria-pressed',sel.includes(p.v))}});return r}))));foot.push(btn(v.check.confirm,()=>go(sel)))}
+  if(v.points){const p=Object.fromEntries(v.points.map(x=>[x.v,0]));body.push(h('div',{class:'gap'},list(...v.points.map(x=>row(x.label,{icon:'user',right:stepperBox(x.label,()=>p[x.v],n=>p[x.v]=n,0,v.max,5)})))));foot.push(btn('Valider',()=>go(p)))}
   if(v.indice){let n=1;const i=h('input',{class:'field',type:'text',maxlength:24,placeholder:'Ton indice, en un mot','aria-label':'Ton indice, en un mot',autocomplete:'off'}),err=h('p',{class:'small err',role:'alert'});
     body.push(i,err,h('div',{style:'margin-top:12px'},list(row('Nombre de mots visés',{right:stepperBox('Nombre de mots visés',()=>n,x=>n=x,1,9)}))));
     foot.push(btn('Donner l’indice',()=>{const t=i.value.trim();if(!t)return i.focus();if(/\s/.test(t)){err.textContent='Un seul mot, sans espace.';return}if(v.indice.interdits.some(m=>plain(m)===plain(t))){err.textContent='Ce mot est dans la grille.';return}go({t,n})}))}
+  if(v.reste)body.push(marque(v.reste));
   if(v.grille){let sel=null;const ok=v.choix&&btn('Révéler ce mot',()=>go(sel));if(ok)ok.disabled=true;
     const g=grid(v.grille,v.choix&&answer?i=>{sel=i;[...g.children].forEach((e,k)=>{if(e.tagName==='BUTTON')e.setAttribute('aria-pressed',k===i)});ok.disabled=false;ok.textContent='Révéler '+v.grille[i].m}:null);
-    if(v.indice)body.unshift(g);else body.push(g);if(ok&&answer){foot.push(ok);if(v.none)foot.push(btn(v.none,()=>go(null),'alt'))}}
+    if(v.indice)body.splice(v.reste?1:0,0,g);else body.push(g);if(ok&&answer){foot.push(ok);if(v.none)foot.push(btn(v.none,()=>go(null),'alt'))}}
+  if(v.reste&&v.indice)body.unshift(body.splice(body.findIndex(e=>e.classList?.contains('marque')),1)[0]);
   for(const a of v.actions||[]){const b=btn(a.label,()=>go(a.v),a.cls||'');if(v.secret){b.disabled=true;ready.push(b)}foot.push(b)}
   if(v.note)body.push(h('p',{class:'small'},v.note));
   if(o.skip)foot.push(btn('Continuer sans attendre',o.skip,'alt'));
@@ -131,13 +139,14 @@ async function ask(ids,viewOf,idle,o){
   const k=known();return k?k.v:open_({ids,viewOf,idle,...o})}
 const pause=ms=>{if(S.replay.length)return Promise.resolve();const r=S.run;return new Promise(res=>setTimeout(()=>{if(r===S.run)res()},ms))};
 const timed=v=>S.cur.end?{...v,left:Math.max(0,S.cur.end-Date.now())}:v;
-function packet(id){const c=S.cur;
+const packet=id=>{const p=paquetVue(id);p.view={...p.view,jeu:G?.game||S.game,noms:S.players.map(p=>p.name)};return p};
+function paquetVue(id){const c=S.cur;
   if(!G)return{view:{icon:'check',title:'Tu es dans la partie',text:'L’hôte va lancer '+JEUX[S.game].nom+'.',list:S.players.map(p=>({label:p.name,icon:'user'}))}};
   if(id===0&&G.mj&&c&&!c.pub){const l=c.ids.filter(i=>!(i in c.ans)).length;return{view:{icon:'tels',title:'Les joueurs répondent',text:'En attente de '+plural(l,'joueur')+'.',night:c.idle?.night}}}
   if(!G.ids.includes(id))return{view:{icon:'soleil',title:'Partie en cours',text:'Tu joueras à la prochaine.'}};
   const me=S.secrets[id];if(!c||c.done&&!c.pub)return{view:{title:'Un instant…'},me};
   if(c.pub&&c.cache)return{view:c.cache,me};
-  if(c.pub){const{actions,pick,input,dire,check,points,choix,none,...v}=c.view;if(check)v.list=check.options.map(o=>({label:o.label,sub:o.sub}));return{view:timed({...v,note:'L’hôte fait avancer la partie.'}),me}}
+  if(c.pub){const{actions,pick,input,dire,check,points,choix,none,...v}=c.view;if(check)v.list=check.options.map(o=>({label:o.label,sub:o.sub,qui:o.qui}));return{view:timed({...v,note:'L’hôte fait avancer la partie.'}),me}}
   if(c.ids.includes(id)&&!(id in c.ans))return{view:timed(c.viewOf(id)),act:true,key:c.key,me};
   const left=c.ids.filter(i=>!(i in c.ans)).length;
   return{view:(typeof c.idle==='function'?c.idle(id):c.idle)||{icon:'check',title:'C’est noté',text:'En attente de '+plural(left,'joueur')+'.'},me}}
@@ -212,7 +221,7 @@ async function vote({title,text,voters,targets,voix=()=>1,interdit=()=>[]}){
     const max=Math.max(0,...Object.values(sum)),top=Object.keys(sum).filter(k=>sum[k]===max).map(Number);
     const tie=top.length>1;
     await show({icon:tie?'egal':'vote',title:!top.length?'Aucun vote':tie?'Égalité':N(top[0])+' est désigné',text:tie?(tour===1?'Un second vote va départager '+top.map(N).join(' et ')+'.':'Toujours à égalité : personne n’est éliminé.'):'',
-      list:voters.map(i=>({label:N(i)+(voix(i)>1?' (voix double)':''),right:a[i]!=null?N(a[i]):'Blanc'})),actions:[{v:1,label:'Continuer'}]});
+      list:voters.map(i=>({label:N(i)+(voix(i)>1?' (voix double)':''),icon:'user',right:a[i]!=null?N(a[i]):'Blanc'})),actions:[{v:1,label:'Continuer'}]});
     if(!tie)return top[0]??null;if(tour>1)return null;targets=top}}
 
 /* ---------- Réseau (le téléphone de l'hôte fait serveur) ---------- */

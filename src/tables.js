@@ -18,13 +18,14 @@ function glisse(z){let x=null,s=0;z.addEventListener('wheel',e=>{if(Math.abs(e.d
 function drawTable(v,answer,o){
   const t=v.table,meme=UI.kind==='tapis',jouable=v.cartes&&answer;let sel=null,dit=false,fini=false;
   const envoie=x=>{if(fini||!answer)return;fini=true;answer(x)};monTour(answer&&(v.cartes||v.pick));
-  const joueurs=h('div',{class:'adversaires'},...t.joueurs.map((j,i)=>[i>0&&h('i',{'aria-hidden':'true'},t.sens>0?'›':'‹'),h('div',{class:'joueur'+(j.tour?' tour':'')+(j.hors?' hors':'')+(j.n===1&&!j.hors?' un':'')},h('span',{},j.nom),h('b',{},j.hors?'Éliminé':plural(j.n,'carte')))]).flat());
+  const joueurs=h('div',{class:'adversaires'},...t.joueurs.map((j,i)=>[i>0&&h('i',{'aria-hidden':'true'},t.sens>0?'›':'‹'),h('div',{class:'joueur'+(j.tour?' tour':'')+(j.hors?' hors':'')+(j.n===1&&!j.hors?' un':'')},avatar(j.nom),h('span',{},j.nom),h('b',{},j.hors?'Éliminé':plural(j.n,'carte')))]).flat());
   const tas=carte(t.tas,null,'tas');if(meme&&UI.tas&&UI.tas!==cle(t.tas)+t.joueurs.map(j=>j.n))tas.classList.add('pose');
   const peutPiocher=jouable&&v.passe&&/^Piocher/.test(v.passe);
   const pile=h(peutPiocher?'button':'div',{class:'carte dos pile'+(peutPiocher?' active':''),onclick:peutPiocher?()=>envoie({p:1}):null,'aria-label':'Pioche, '+t.pioche+' cartes'},h('b',{},t.dette?'+'+t.dette:String(t.pioche)),h('small',{},peutPiocher?'Piocher':'Pioche'));
-  const centre=h('div',{class:'milieu'},pile,tas),tapis=h('div',{class:'tapis '+(t.coul?'c-'+t.coul:'')},t.coul&&h('span',{class:'nomcoul'},TEINTE[t.coul]),centre);
+  const fleches=h('div',{class:'sens'+(t.sens<0?' inv':''),'aria-hidden':'true'});fleches.innerHTML='<svg viewBox="0 0 200 200"><path d="M38 62A72 72 0 0 1 162 62M162 138A72 72 0 0 1 38 138"/><path class="pte" d="M168 44l-3 22-20-10zM32 156l3-22 20 10z"/></svg>';
+  const centre=h('div',{class:'milieu'},pile,tas),tapis=h('div',{class:'tapis '+(t.coul?'c-'+t.coul:'')},t.coul&&h('span',{class:'nomcoul'},TEINTE[t.coul]),fleches,centre);
   const choix=(titre,...b)=>{tapis.querySelector('.choisir')?.remove();tapis.append(h('div',{class:'choisir'},h('p',{},titre),...b,v.pick?null:link('Annuler',()=>tapis.querySelector('.choisir').remove())))};
-  const roue=(cs,f)=>h('div',{class:'roue'},...cs.map(c=>h('button',{class:'c-'+c,onclick:()=>f(c)},TEINTE[c])));
+  const roue=(cs,f)=>h('div',{class:'roue'},...cs.map(c=>h('button',{class:'c-'+c,onclick:()=>f(c)},symbole(c,'mini'),TEINTE[c])));
   const foot=[],b=jouable&&btn('Jouer',()=>joue(sel));
   /* Jouer : couleur ou cible si besoin, puis la carte s'envole vers le tas */
   function joue(c,x={}){if(!c||fini)return;choisit(c);
@@ -35,7 +36,7 @@ function drawTable(v,answer,o){
   function choisit(c){sel=c;els.forEach((e,i)=>e.setAttribute('aria-pressed',v.main[i]===c));if(b)b.disabled=!c;annonce.hidden=!(c?.reste===1||jouable&&v.main.length===2)}
   let els=[],main=null;
   if(v.main){const avant=meme&&UI.main?[...UI.main]:null;
-    els=v.main.map(c=>{const e=carte(c,()=>{},(jouable&&!c.ok?'non':'')+(jouable&&c.ok?' ok':''));e.prepend(h('span',{class:'coin','aria-hidden':'true'},c.l||icon(c.ic)));
+    els=v.main.map(c=>{const e=carte(c,()=>{},(jouable&&!c.ok?'non':'')+(jouable&&c.ok?' ok':''));e.prepend(h('span',{class:'coin','aria-hidden':'true'},c.l||icon(c.ic),SCENE.sym[c.c]&&symbole(c.c,'mini')));
       if(avant){const i=avant.indexOf(cle(c));if(i<0)e.classList.add('neuve');else avant.splice(i,1)}
       let y=null,x=0,bouge=false;
       e.onclick=()=>{if(bouge){bouge=false;return}if(!jouable)return;if(!c.ok){e.classList.remove('refus');void e.offsetWidth;e.classList.add('refus');return}
@@ -63,7 +64,7 @@ function drawDouze(v,answer,o){
   const neuf=p=>{const a=meme&&UI.plateaux[p.nom];return i=>!!a&&JSON.stringify(a[i])!==JSON.stringify(p.cartes[i])};
   const dessine=(p,tap)=>{const e=plateau(p,tap),n=neuf(p);[...e.querySelectorAll('.num')].forEach((c,i)=>n(i)&&c.classList.add('tourne'));return e};
   const info=h('p',{class:'consigne'}),dit=()=>info.textContent=choisir?'Touche la pioche ou la défausse.':place?(jette?'Touche une carte cachée pour la retourner.':v.place.libre?'Touche une carte, ou jette sur la défausse.':'Touche la carte à remplacer.'):'';
-  const case_=(val,nom,tap,cls='')=>h(tap?'button':'div',{class:'poste '+cls+(tap?' active':''),onclick:tap},h('span',{class:'num grand '+(val==null?'cache':ton(val))},val==null?'':moins(val)),h('span',{},nom));
+  const case_=(val,nom,tap,cls='')=>h(tap?'button':'div',{class:'poste '+cls+(tap?' active':''),onclick:tap},h('span',{class:'num grand '+(val==null?'cache':ton(val))},...(val==null?[]:[symbole(climat(val),'ombrage'),h('span',{},moins(val))])),h('span',{},nom));
   const def=case_(v.tas,v.place?.libre&&place?'Jeter':choisir?'Prendre':'Défausse',choisir?()=>envoie('d'):place&&v.place.libre?()=>{jette=!jette;maj()}:null);
   const tenue=v.tenue!=null&&case_(v.tenue,'En main',null,'tenue');
   const milieu=h('div',{class:'postes'},case_(null,choisir?'Piocher':'Pioche',choisir?()=>envoie('p'):null),tenue,def);

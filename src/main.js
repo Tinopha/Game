@@ -26,21 +26,18 @@ const canPlay=g=>!problem(g);
 function launch(g){keepCfg();const cfg={...CFG[g]};if(g==='l')cfg.roles=rolesOn();if(g==='k')cfg.but=butK(cfg);if(g==='c')cfg.eq=Object.fromEntries(S.players.map(p=>[p.id,p.eq]));
   return begin(g,cfg,{seed:Math.random()*2**31|0,log:[],ids:S.players.map(p=>p.id).filter(i=>!(i===0&&nb(g)<S.players.length))})}
 
-const ART={
-u:()=>{let s='';for(let r=0;r<2;r++)for(let c=0;c<4;c++)s+=`<circle cx="${27+c*40}" cy="${128+r*40}" r="13" fill="${r===0&&c===2?'#0071e3':'currentColor'}" opacity="${r===0&&c===2?1:.13}"/>`;return s},
-l:()=>'<circle cx="114" cy="158" r="54" fill="#f5f5f7"/><circle cx="94" cy="142" r="9" fill="#d9d9de"/><circle cx="128" cy="166" r="14" fill="#d9d9de"/><circle cx="122" cy="126" r="5" fill="#d9d9de"/>',
-b:()=>'<g fill="none" stroke="currentColor" stroke-width="1.5" opacity=".2"><path d="M20 184h134M92 156h62M92 128h62"/></g><text x="18" y="172" font-size="78" font-weight="700" fill="#34c759" font-family="-apple-system,Segoe UI,Roboto,sans-serif">B</text>',
-c:()=>{const k='bnrnnrbxrbnb';let s='';for(let r=0;r<3;r++)for(let c=0;c<4;c++){const x=k[r*4+c];s+=`<rect x="${20+c*34.5}" y="${108+r*26}" width="30" height="21" rx="6" fill="${{b:'#0071e3',r:'#e0383e'}[x]||'currentColor'}" opacity="${x==='n'?.13:x==='x'?.85:1}"/>`}return s}};
-ART.p=()=>[['r','#e0383e',-24,'3'],['j','#f5b800',-8,'7'],['v','#2aa84a',8,'1'],['b','#0071e3',24,'+2']].map(([,c,a,t])=>`<g transform="translate(87 232) rotate(${a}) translate(0 -92)"><rect x="-23" y="-33" width="46" height="66" rx="10" fill="${c}" stroke="#fff" stroke-width="2"/><text y="8" text-anchor="middle" font-size="22" font-weight="700" fill="#fff" font-family="-apple-system,Segoe UI,Roboto,sans-serif">${t}</text></g>`).join('');
-ART.d=()=>[[0,'','currentColor'],[1,'−2','#5e5ce6'],[2,'','currentColor'],[3,'4','#1f9d6b']].map(([k,t,c])=>`<rect x="${20+k*34.5}" y="126" width="30" height="46" rx="8" fill="${c}" opacity="${t?1:.13}"/><text x="${35+k*34.5}" y="155" text-anchor="middle" font-size="17" font-weight="700" fill="#fff" font-family="-apple-system,Segoe UI,Roboto,sans-serif">${t}</text>`).join('');
+const ART={...SCENE.art};
 ART.k=()=>{let s='';const c=[[0,197,40],[3,250,40],[2,303,40],[2,170.5,86],[4,223.5,86],[1,276.5,86],[0,329.5,86],[3,197,132],[0,250,132],[1,303,132]],z=3.06,d=c.map(([,x,y])=>'M'+[0,1,2,3,4,5].map(n=>{const a=(60*n-90)*Math.PI/180;return(x/z+10*Math.cos(a)).toFixed(1)+' '+(y/z+10*Math.sin(a)).toFixed(1)}).join('L')+'Z').join('');return`<g transform="scale(${z})"><path class="fonds" d="${d}"/><path class="ecume" d="${d}"/><path class="plage" d="${d}"/>${c.map(([t,x,y],i)=>caseIle(t,x/z,y/z,i)).join('')}<g transform="translate(73.200 23)" class="j0">${batiment(false)}</g><g transform="translate(90.400 23)" class="j1">${batiment(true)}</g></g>`};
 function tile(g,sub){const b=h('button',{class:'tile '+g,onclick:()=>{S.game=g;setup();lobby()}},h('b',{},JEUX[g].nom),h('span',{},sub));
-  const s=document.createElementNS('http://www.w3.org/2000/svg','svg');s.setAttribute('viewBox',g==='k'?'0 0 360 136':'0 0 174 200');s.setAttribute('preserveAspectRatio','xMidYMax meet');s.setAttribute('class','art');s.setAttribute('aria-hidden','true');s.innerHTML=ART[g]();b.append(s);return b}
+  b.append(affiche(g));return b}
+function affiche(g,large){const s=document.createElementNS('http://www.w3.org/2000/svg','svg');s.setAttribute('viewBox',g==='k'?'0 0 360 136':'0 0 174 200');s.setAttribute('preserveAspectRatio',g==='k'||large?'xMaxYMax meet':'xMidYMax slice');s.setAttribute('class','art');s.setAttribute('aria-hidden','true');s.innerHTML=ART[g]();return s}
+/* Bandeau illustré en haut des réglages */
+const heros=g=>h('div',{class:'heros tile '+g},h('h1',{tabindex:-1},JEUX[g].nom),affiche(g,true));
 const abandon=()=>{clearTimeout(attente);attente=0;save('partie',null);save('invite',null);home()};
 function askResume(){const p=saved(),i=load('invite');
   if(p)sheet('Partie en cours',(p.jeu?JEUX[p.jeu.g].nom:'Salon '+p.code)+', '+plural(p.players.length,'joueur')+'. Tu peux reprendre exactement où vous en étiez.',[['Reprendre',()=>resume()],['Abandonner',abandon,'red']]);
   else if(i&&Date.now()-i.at<216e5)sheet('Partie en cours','Tu jouais dans la partie '+i.code+'.',[['Revenir dans la partie',()=>join(i.name,i.code)],['Quitter la partie',abandon,'red']])}
-function home(){S.view='home';if(nouveau&&libre())return location.reload();const p=saved(),i=load('invite');
+function home(){S.view='home';ambiance(null);if(nouveau&&libre())return location.reload();const p=saved(),i=load('invite');
   screen({title:'Soirée Jeux',body:[h('div',{class:'bento'},tile('u','Dès 3 joueurs'),tile('l','Dès 5 joueurs'),tile('b','Dès 2 joueurs'),tile('c','Dès 4 joueurs'),tile('p','2 à 10 joueurs'),tile('d','2 à 8 joueurs'),tile('k','2 à 6 joueurs')),
     list((S.peer||p||i&&Date.now()-i.at<216e5)&&row('Reprendre la partie',{icon:'reprise',sub:p?(p.jeu?JEUX[p.jeu.g].nom:'Salon '+p.code):i?'Partie '+i.code:null,right:icon('droite'),onclick:()=>S.peer?setup():askResume()}),row('Rejoindre une partie',{icon:'tels',sub:S.code?null:'Avec le code de l’hôte',right:icon('droite'),onclick:()=>joinScreen()}),row('Scores',{icon:'trophee',right:icon('droite'),onclick:scores}))]})}
 function scores(){const s=load('points',{}),part=g=>{const unit=JEUX[g].unite,e=Object.entries(s[g]||{}).sort((a,b)=>b[1]-a[1]);return e.length?[h('h2',{},JEUX[g].nom),list(...e.map(([n,p],i)=>row(n,{n:i+1,right:plural(p,unit)})))]:[]};
@@ -68,7 +65,7 @@ const stepper=(label,val,min,max,set,o={})=>row(label,{...o,right:h('span',{clas
 const toggle=(label,on,set,o={})=>row(label,{...o,right:h('span',{class:'sw'}),attr:{role:'switch','aria-checked':String(!!on),disabled:o.off},onclick:()=>set(!on)});
 const seg=(items,val,set)=>h('div',{class:'seg'},...items.map(([v,l])=>h('button',{'aria-pressed':String(v===val),onclick:()=>v!==val&&set(v)},l)));
 const TIMES=[[0,'Sans'],[60,'1 min'],[120,'2 min'],[180,'3 min'],[300,'5 min']];
-function setup(keep){S.view='setup';const g=S.game,c=CFG[g],re=()=>{keepCfg();setup(true)},set=(k,v,man)=>{c[k]=v;if(man)c.auto=false;re()};
+function setup(keep){S.view='setup';ambiance(S.game==='k'?null:S.game,S.players.map(p=>p.name));const g=S.game,c=CFG[g],re=()=>{keepCfg();setup(true)},set=(k,v,man)=>{c[k]=v;if(man)c.auto=false;re()};
   if(S.mode==='solo'&&!S.players.length)S.players=load('names',[]).map((name,i)=>({id:i,name}));
   if(g==='c')equipes();auto();const body=[h('div',{class:'gap'},seg([['solo','Un seul téléphone'],['multi','Chacun le sien']],S.mode,m=>{if(S.mode==='multi')closeRoom();S.mode=m;save('mode',m);S.players=[];setup(true)}))];
   const room=S.mode==='solo'||S.peer;
@@ -76,7 +73,7 @@ function setup(keep){S.view='setup';const g=S.game,c=CFG[g],re=()=>{keepCfg();se
     const i=h('input',{class:'field',type:'text',maxlength:16,placeholder:'Ton prénom','aria-label':'Ton prénom',value:load('me',''),autocomplete:'off'});
     const ok=()=>i.value.trim()?openRoom(i.value.trim()):i.focus();i.onkeydown=e=>{if(e.key==='Enter')ok()};
     body.push(h('p',{class:'gap'},'Ton téléphone héberge la partie. Les autres la rejoignent avec un code, sans rien installer.'),i);
-    return screen({title:JEUX[g].nom,body,keep,left:back(home),right:h('button',{class:'nav',onclick:()=>rules(g)},'Règles'),foot:[btn('Créer la partie',ok)]})}
+    return screen({title:JEUX[g].nom,hero:g!=='k'&&g,body,keep,left:back(home),right:h('button',{class:'nav',onclick:()=>rules(g)},'Règles'),foot:[btn('Créer la partie',ok)]})}
   if(S.mode==='multi'){
     if(!S.code)body.push(h('div',{class:'share gap'},h('p',{},'Création de la partie…')));
     else{const qr=h('div',{class:'qr',role:'img','aria-label':'QR code pour rejoindre'}),dessine=()=>{const q=qrcode(0,'M');q.addData(url());q.make();qr.innerHTML=q.createSvgTag({cellSize:4,margin:0,scalable:true})};
@@ -102,7 +99,7 @@ function setup(keep){S.view='setup';const g=S.game,c=CFG[g],re=()=>{keepCfg();se
       h('h2',{},'Règles'),list(t('gentil','Bandit gentil','fantome','Épargne les joueurs à 2 points ou moins'),t('equilibre','Dés équilibrés','des','Moins de malchance'),t('coup','Coup de pouce','cadeau','1 ressource après 4 lancers sans récolter'),n>4&&t('entre','Construire entre les tours','marteau','Moins d’attente à 5 ou 6')),
       h('h2',{},'Événements'),list(t('evts','Événements','meteo','Tempête, grand marché, bonne récolte…')))}
   else if(g==='d')body.push(h('h2',{},'Fin de la partie'),seg([[0,'1 manche'],[50,'50 points'],[100,'100 points']],c.fin,v=>set('fin',v)),h('p',{class:'small'},c.fin?'On joue des manches jusqu’à ce qu’un joueur atteigne '+c.fin+' points. Le plus petit total gagne.':'Une seule manche. Le plus petit total gagne.'));
-  else if(g==='b'){const perso=load('cats',[]);body.push(h('h2',{},'Partie'),manches(),h('h2',{},'Catégories'),h('div',{class:'chips'},...[...CATS,...perso].map(k=>h('button',{'aria-pressed':String(c.cats.includes(k)),onclick:()=>set('cats',c.cats.includes(k)?c.cats.filter(x=>x!==k):[...c.cats,k])},k))),
+  else if(g==='b'){const perso=load('cats',[]);body.push(h('h2',{},'Partie'),manches(),h('h2',{},'Catégories'),h('div',{class:'chips'},...[...CATS,...perso].map(k=>h('button',{'aria-pressed':String(c.cats.includes(k)),onclick:()=>set('cats',c.cats.includes(k)?c.cats.filter(x=>x!==k):[...c.cats,k])},vig(catIc(k)),k))),
       h('div',{style:'margin-top:12px'},list(row('Mes catégories',{icon:'crayon',sub:plural(perso.length,'catégorie'),right:icon('droite'),onclick:mesCats}))))}
   else if(g==='c')body.push(h('div',{class:'gap'},btn('Mélanger les équipes',()=>{shuffle(S.players,Math.random).forEach((p,i)=>p.eq=i%2?'r':'b');persist();re()},'alt')),h('p',{class:'small'},'Touche une équipe pour en changer. Les chefs sont tirés au sort à chaque partie.'));
   else if(g==='u'){
@@ -121,13 +118,13 @@ function setup(keep){S.view='setup';const g=S.game,c=CFG[g],re=()=>{keepCfg();se
   if(!'cpdk'.includes(g))body.push(h('h2',{},g==='b'?'Temps pour écrire':'Temps de discussion'),seg(g==='b'?TIMES.slice(1):TIMES,c.timer,v=>set('timer',v)));
   if(S.mode==='multi')body.push(h('div',{class:'gap'},btn('Fermer la partie',()=>{closeRoom();setup()},'red')));
   const pb=problem(g),go=btn('Commencer',()=>launch(g));go.disabled=!!pb||(S.mode==='multi'&&!S.code);
-  screen({title:JEUX[g].nom,body,keep,left:back(home),right:h('button',{class:'nav',onclick:()=>rules(g)},'Règles'),foot:[pb&&h('p',{style:'text-align:center;font-size:15px'},pb),go]})}
+  screen({title:JEUX[g].nom,hero:g!=='k'&&g,body,keep,left:back(home),right:h('button',{class:'nav',onclick:()=>rules(g)},'Règles'),foot:[pb&&h('p',{style:'text-align:center;font-size:15px'},pb),go]})}
 const saveNames=()=>save('names',S.players.map(p=>p.name));
 function mesPaires(cle,titre,ex,max){const t=h('textarea',{class:'field','aria-label':titre,placeholder:ex});t.value=load(cle,[]).map(p=>p.join(' / ')).join('\n');
   sheet(titre,['Une paire par ligne, séparée par une barre oblique.',t],[['Enregistrer',()=>{save(cle,t.value.split('\n').map(l=>l.split('/').map(s=>s.trim().slice(0,max))).filter(p=>p.length===2&&p[0]&&p[1]&&plain(p[0])!==plain(p[1])));setup(true)}],['Annuler',null,'alt']])}
 function mesCats(){const t=h('textarea',{class:'field','aria-label':'Mes catégories',placeholder:'Personnage de dessin animé\nMot anglais'});const av=load('cats',[]);t.value=av.join('\n');
   sheet('Mes catégories',['Une catégorie par ligne.',t],[['Enregistrer',()=>{const n=[...new Set(t.value.split('\n').map(s=>s.trim().slice(0,30)).filter(s=>s&&!CATS.includes(s)))];save('cats',n);CFG.b.cats=[...CFG.b.cats.filter(c=>!av.includes(c)||n.includes(c)),...n.filter(c=>!av.includes(c))];keepCfg();setup(true)}],['Annuler',null,'alt']])}
-function joinScreen(code=''){S.view='join';if(S.peer)closeRoom();
+function joinScreen(code=''){S.view='join';ambiance(null);if(S.peer)closeRoom();
   const n=h('input',{class:'field',type:'text',maxlength:16,placeholder:'Ton prénom','aria-label':'Ton prénom',value:load('me',''),autocomplete:'off'}),c=h('input',{class:'field',type:'text',maxlength:4,placeholder:'Code à 4 lettres','aria-label':'Code à 4 lettres',value:code,autocapitalize:'characters',autocomplete:'off',style:'text-transform:uppercase'});
   const ok=()=>{const a=n.value.trim(),k=c.value.trim().toUpperCase();if(!a)return n.focus();if(k.length!==4)return c.focus();join(a,k)};
   n.onkeydown=c.onkeydown=e=>{if(e.key==='Enter')ok()};

@@ -14,7 +14,7 @@ async function undercover(cfg){
   const left=()=>{const a=alive(),c=r=>a.filter(i=>role[i]===r).length;return[plural(c('Civil'),'civil'),c('Undercover')&&plural(c('Undercover'),'undercover').replace('undercovers','undercover'),c('Mr White')&&c('Mr White')+' Mr White'].filter(Boolean).join(', ')};
   for(let tour=1;;tour++){
     let o=shuffle(alive());const k=o.findIndex(i=>role[i]!=='Mr White');o=[...o.slice(k),...o.slice(0,k)];
-    await show({title:'Tour '+tour,text:'Chacun donne un seul mot en lien avec le sien, dans cet ordre.\nEn jeu : '+left()+'.',numbered:true,list:o.map(i=>({label:N(i)})),actions:[{v:1,label:'Tout le monde a parlé'}]});
+    await show({title:'Tour '+tour,text:'Chacun donne un seul mot en lien avec le sien, dans cet ordre.\nEn jeu : '+left()+'.',numbered:true,list:o.map(i=>({label:N(i),icon:'user'})),actions:[{v:1,label:'Tout le monde a parlé'}]});
     if(cfg.timer)await show({icon:'bulle',title:'Discussion',text:'Qui n’a pas le même mot que les autres ?',timer:cfg.timer,actions:[{v:1,label:'Passer au vote'}]});
     const out=await vote({title:'Vote',voters:alive(),targets:alive()});
     if(out==null){await show({icon:'egal',title:'Personne n’est éliminé',text:'On repart pour un tour d’indices.',actions:[{v:1,label:'Tour suivant'}]});continue}
@@ -30,7 +30,7 @@ async function undercover(cfg){
     if(c<=1)return endU('Les imposteurs gagnent','Il ne reste plus assez de civils.',['Undercover','Mr White'],[civ,und],cfg,a.filter(i=>role[i]!=='Civil').length?null:[])}}
 async function endU(title,text,win,[civ,und],cfg,only){
   const w=G.ids.filter(i=>win.includes(G.role[i])&&(!only||only.includes(i)));addScores('u',w,i=>PTS[G.role[i]]);
-  finish('u',cfg,{title,text:text+'\nCivils : '+civ+'\nUndercover : '+und,list:G.ids.map(i=>({label:N(i),sub:G.role[i],right:w.includes(i)?'+'+PTS[G.role[i]]:''}))})}
+  finish('u',cfg,{title,text:text+'\nCivils : '+civ+'\nUndercover : '+und,list:G.ids.map(i=>({label:N(i),icon:'user',sub:G.role[i],right:w.includes(i)?'+'+PTS[G.role[i]]:''}))})}
 function addScores(g,ids,pts){if(S.scored)return;S.scored=true;const s=load('points',{});s[g]??={};ids.forEach(i=>s[g][N(i)]=(s[g][N(i)]||0)+pts(i));save('points',s)}
 async function finish(g,cfg,v){S.secrets={};
   const r=await show({icon:'trophee',...v,actions:[{v:'again',label:'Rejouer'},{v:'menu',label:'Changer les réglages',cls:'alt'}]});

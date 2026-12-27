@@ -29,7 +29,7 @@ async function plusquune(cfg){
   start('p',{});const pts=G.pts=Object.fromEntries(G.ids.map(i=>[i,0]));
   for(let m=1;m<=cfg.manches;m++){
     const{gagnant,main,gain}=await manchePQ(cfg);pts[gagnant]+=gain;G.tenu=null;
-    const l=[...G.ids].sort((a,b)=>pts[b]-pts[a]).map(i=>({label:N(i),sub:i===gagnant?'Gagne la manche, +'+gain:main[i]==null?'Éliminé':plural(main[i],'carte')+' en main',right:cfg.manches>1?plural(pts[i],'point'):''}));
+    const l=[...G.ids].sort((a,b)=>pts[b]-pts[a]).map(i=>({label:N(i),icon:'user',sub:i===gagnant?'Gagne la manche, +'+gain:main[i]==null?'Éliminé':plural(main[i],'carte')+' en main',right:cfg.manches>1?plural(pts[i],'point'):''}));
     if(m<cfg.manches)await show({icon:'trophee',title:N(gagnant)+' gagne la manche',text:'Manche '+m+' sur '+cfg.manches+'.',list:l,actions:[{v:1,label:'Manche suivante'}]});
     else{const w=cfg.manches>1?gagnants(pts):{w:[gagnant],titre:N(gagnant)+' gagne'};addScores('p',w.w,()=>1);return finish('p',cfg,{title:w.titre,text:VERSIONS[cfg.variante][0],list:l})}}}
 

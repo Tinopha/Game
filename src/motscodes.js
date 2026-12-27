@@ -5,23 +5,23 @@ async function motscodes(cfg){
   const mots=shuffle(LEXIQUE).slice(0,25);let t=rnd(['b','r']);const autre=x=>x==='b'?'r':'b';
   const coul=shuffle([...Array(9).fill(t),...Array(8).fill(autre(t)),...Array(7).fill('n'),'x']),vu=new Set();
   const grille=cle=>mots.map((m,i)=>({m,c:cle||vu.has(i)?coul[i]:null,on:vu.has(i)})),estChef=i=>i===chef.b||i===chef.r;
-  const reste=x=>coul.filter((c,i)=>c===x&&!vu.has(i)).length,etat=()=>'Reste : Bleus '+reste('b')+', Rouges '+reste('r')+'.';
+  const reste=x=>coul.filter((c,i)=>c===x&&!vu.has(i)).length,reste2=()=>({b:reste('b'),r:reste('r'),tour:t});
   G.cle=()=>grille(true);G.chef=chef;let info='';
-  const equipes=[...G.ids].sort((a,b)=>eq[a]<eq[b]?-1:1).map(i=>({label:N(i),sub:EQ[eq[i]]+(estChef(i)?', chef':''),icon:estChef(i)?'capitaine':'user'}));
+  const equipes=[...G.ids].sort((a,b)=>eq[a]<eq[b]?-1:1).map(i=>({label:N(i),sub:EQ[eq[i]]+(estChef(i)?', chef':''),icon:'user'}));
   if(S.mode==='solo')await show({title:'Les équipes',text:'Chaque chef fait deviner ses mots à son équipe. Pour voir les couleurs, il prend le téléphone et touche « Clé », sans que les autres regardent.',list:equipes,actions:[{v:1,label:'Commencer'}]});
   else await ask(G.ids,i=>({pill:eq[i],title:estChef(i)?'Tu es chef':'Tu es agent',text:estChef(i)?'Tu vois la couleur de chaque mot. Fais deviner les tiens avec un seul mot et un nombre.':'Écoute l’indice de '+N(chef[eq[i]])+' et trouve les mots de ton équipe.',list:equipes,actions:[{v:1,label:'C’est parti'}]}));
   const fin=(g,txt)=>{const w=de(g);addScores('c',w,()=>1);return finish('c',cfg,{pill:g,title:'Les '+EQ[g]+' gagnent',text:txt,grille:grille(true)})};
   for(;;t=autre(t)){
-    const c=chef[t],agents=de(t).filter(i=>i!==c),large={pill:t};let ind=null;
+    const c=chef[t],agents=de(t).filter(i=>i!==c),large={pill:t};const L=()=>({...large,reste:reste2()});let ind=null;
     if(S.mode==='multi'){
-      const r=await ask([c],()=>({...large,title:'Donne un indice',text:info+etat(),grille:grille(true),indice:{interdits:mots.filter((m,i)=>!vu.has(i))}}),i=>({...large,title:N(c)+' cherche un indice',text:info+etat(),grille:grille(estChef(i))}));
+      const r=await ask([c],()=>({...L(),title:'Donne un indice',text:info,grille:grille(true),indice:{interdits:mots.filter((m,i)=>!vu.has(i))}}),i=>({...L(),title:N(c)+' cherche un indice',text:info,grille:grille(estChef(i))}));
       ind=r[c]||null;if(!ind){info='';continue}}
     const max=ind?ind.n+1:25;info='';
     for(let k=0;k<max;k++){
-      const dit=(ind?'Indice : '+ind.t+', '+ind.n+'\n':k?'':'Le chef, '+N(c)+', donne un mot et un nombre.\n')+info+etat();
-      const v={...large,title:'Aux '+EQ[t]+' de jouer',text:dit,choix:true,none:k?'Finir le tour':null,grille:grille(false)};
+      const dit=(ind?'Indice : '+ind.t+', '+ind.n+'\n':k?'':'Le chef, '+N(c)+', donne un mot et un nombre.\n')+info;
+      const v={...L(),title:'Aux '+EQ[t]+' de jouer',text:dit,choix:true,none:k?'Finir le tour':null,grille:grille(false)};
       let g;if(S.mode==='solo')g=await show(v);
-      else{const r=await ask(agents,()=>v,i=>({...large,title:'Aux '+EQ[t]+' de jouer',text:dit,grille:grille(estChef(i))}),{premier:true});g=Object.values(r)[0]??null}
+      else{const r=await ask(agents,()=>v,i=>({...L(),title:'Aux '+EQ[t]+' de jouer',text:dit,grille:grille(estChef(i))}),{premier:true});g=Object.values(r)[0]??null}
       if(g==null){info='';break}
       vu.add(g);const q=coul[g];info=mots[g]+' : '+(q==='x'?'mot piège':q==='n'?'neutre':'mot des '+EQ[q])+'. ';
       if(q==='x')return fin(autre(t),'Les '+EQ[t]+' ont touché le mot piège : '+mots[g]+'.');

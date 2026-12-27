@@ -3,7 +3,7 @@ const moins=n=>String(n).replace('-','−');
 const COLS=[0,1,2,3].map(c=>[c,c+4,c+8]);
 async function douze(cfg){
   start('d',{});const pts=G.pts=Object.fromEntries(G.ids.map(i=>[i,0]));let premier=null;
-  const tri=(gain)=>[...G.ids].sort((a,b)=>pts[a]-pts[b]).map(i=>({label:N(i),sub:gain[i].txt,right:plural(pts[i],'point')}));
+  const tri=(gain)=>[...G.ids].sort((a,b)=>pts[a]-pts[b]).map(i=>({label:N(i),icon:'user',sub:gain[i].txt,right:plural(pts[i],'point')}));
   for(let m=1;;m++){
     const r=await mancheDouze(premier,m);premier=r.fin;const gain={};
     for(const i of G.ids){pts[i]+=r.pts[i];gain[i]={txt:(r.pts[i]>0?'+':'')+r.pts[i]+(r.double===i?', score doublé':'')+(r.fin===i?', a terminé':'')}}
