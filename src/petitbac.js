@@ -12,7 +12,7 @@ async function petitbac(cfg){
       const p=await show({title:'Points de la manche',text:'10 points par réponse unique, 5 si quelqu’un a la même, 0 si elle est fausse ou vide.',points:G.ids.map(i=>({v:i,label:N(i)})),max:cfg.cats.length*10});
       G.ids.forEach(i=>gain[i]=p[i]||0)}
     else{
-      const a=await ask(G.ids,()=>({lettre:l,form:cfg.cats}),null,{limite:cfg.timer});
+      const a=await ask(G.ids,()=>({lettre:l,form:cfg.cats}),null,{limite:cfg.timer,presse:true});
       for(let k=0;k<cfg.cats.length;k++){
         const r=G.ids.filter(i=>a[i]?.[k]?.trim());if(!r.length)continue;
         const ok=await show({title:cfg.cats[k],text:'Lettre '+l+'. Discutez, puis l’hôte décoche les réponses refusées.',check:{init:r.filter(i=>bonneLettre(a[i][k],l)),options:r.map(i=>({v:i,label:a[i][k].trim(),sub:N(i)+(bonneLettre(a[i][k],l)?'':', mauvaise lettre')})),confirm:k<cfg.cats.length-1?'Catégorie suivante':'Compter les points'}});
