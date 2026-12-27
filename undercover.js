@@ -4,12 +4,13 @@ function near(a,b){a=plain(a);b=plain(b);if(a===b)return true;if(Math.min(a.leng
   let p=[...Array(b.length+1).keys()];for(let i=1;i<=a.length;i++){const c=[i];for(let j=1;j<=b.length;j++)c[j]=Math.min(p[j]+1,c[j-1]+1,p[j-1]+(a[i-1]!==b[j-1]));p=c}return p[b.length]<=1}
 function pickPair(cfg){const mine=load('custom',[]);let all=[...cfg.cats.flatMap(c=>MOTS[c]||[]),...(cfg.custom?mine:[])];if(!all.length)all=Object.values(MOTS).flat();
   let used=load('used',[]),free=all.filter(p=>!used.includes(p.join('/')));if(!free.length){used=used.filter(u=>!all.some(p=>p.join('/')===u));free=all}
-  const p=rnd(free);save('used',[...used,p.join('/')]);return shuffle(p)}
+  const p=rnd(free,Math.random);save('used',[...used,p.join('/')]);return shuffle(p,Math.random)}
 async function undercover(cfg){
-  start('u',{});const mix=shuffle(G.ids),role=G.role={},[civ,und]=pickPair(cfg);
+  start('u',{});const mix=shuffle(G.ids),role=G.role={},[civ,und]=S.pair||(S.pair=pickPair(cfg));
   mix.forEach((id,i)=>role[id]=i<cfg.under?'Undercover':i<cfg.under+cfg.white?'Mr White':'Civil');
   for(const id of G.ids)S.secrets[id]=role[id]==='Mr White'?{mot:1,big:'Mr White',icon:'agent',text:'Tu n’as pas de mot. Écoute les autres et fais semblant.'}:{mot:1,big:role[id]==='Civil'?civ:und,text:'Retiens ton mot. Ne le montre à personne.'};
   await ask(G.ids,id=>({title:N(id),text:'Voici ta carte.',secret:S.secrets[id],actions:[{v:1,label:'C’est retenu'}]}));
+  G.donne=true;
   const left=()=>{const a=alive(),c=r=>a.filter(i=>role[i]===r).length;return[plural(c('Civil'),'civil'),c('Undercover')&&plural(c('Undercover'),'undercover').replace('undercovers','undercover'),c('Mr White')&&c('Mr White')+' Mr White'].filter(Boolean).join(', ')};
   for(let tour=1;;tour++){
     let o=shuffle(alive());const k=o.findIndex(i=>role[i]!=='Mr White');o=[...o.slice(k),...o.slice(0,k)];
@@ -30,7 +31,7 @@ async function undercover(cfg){
 async function endU(title,text,win,[civ,und],cfg,only){
   const w=G.ids.filter(i=>win.includes(G.role[i])&&(!only||only.includes(i)));addScores('u',w,i=>PTS[G.role[i]]);
   finish('u',cfg,{title,text:text+'\nCivils : '+civ+'\nUndercover : '+und,list:G.ids.map(i=>({label:N(i),sub:G.role[i],right:w.includes(i)?'+'+PTS[G.role[i]]:''}))})}
-function addScores(g,ids,pts){const s=load('points',{u:{},l:{}});ids.forEach(i=>s[g][N(i)]=(s[g][N(i)]||0)+pts(i));save('points',s)}
+function addScores(g,ids,pts){if(S.scored)return;S.scored=true;const s=load('points',{u:{},l:{}});ids.forEach(i=>s[g][N(i)]=(s[g][N(i)]||0)+pts(i));save('points',s)}
 async function finish(g,cfg,v){S.secrets={};
   const r=await show({icon:'trophee',...v,actions:[{v:'again',label:'Rejouer'},{v:'menu',label:'Changer les réglages',cls:'alt'}]});
   if(r==='again'&&canPlay(g))return launch(g);stop()}

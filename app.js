@@ -1,8 +1,10 @@
 /* ---------- Outils ---------- */
 const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}};
 const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}};
-const rnd=a=>a[Math.random()*a.length|0];
-const shuffle=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
+let R=Math.random;/* tirages rejouables pendant une partie, pour pouvoir la reprendre */
+const seeded=s=>()=>{s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
+const rnd=(a,r=R)=>a[r()*a.length|0];
+const shuffle=(a,r=R)=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=r()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
 const plural=(n,w)=>n+' '+w+(n>1?'s':'');
 function h(tag,props,...kids){const e=document.createElement(tag);
   for(const k in props||{}){const v=props[k];if(v==null||v===false)continue;
@@ -13,7 +15,7 @@ const btn=(label,onclick,cls='')=>h('button',{class:'btn '+cls,onclick},label);
 const link=(label,onclick)=>h('button',{class:'link',onclick},label);
 const row=(label,o={})=>h(o.onclick?'button':'div',{class:'row'+(o.off?' off':''),onclick:o.onclick,...(o.attr||{})},
   o.n&&h('span',{class:'n'},String(o.n)),o.icon&&icon(o.icon),h('span',{class:'t'},label,o.sub&&h('small',{},o.sub)),o.right!=null&&(typeof o.right==='string'?h('span',{class:'r'},o.right):o.right));
-const list=(...rows)=>h('div',{class:'list'},...rows);
+const list=(...rows)=>h('div',{class:'list'},...rows.filter(Boolean));
 
 /* ---------- Écran ---------- */
 const $app=document.getElementById('app');let tick;
@@ -44,7 +46,7 @@ function secretCard(s,seen){
   c.onkeydown=e=>{if(e.key===' '||e.key==='Enter'){e.preventDefault();open()}};c.onkeyup=shut;return c}
 
 /* ---------- État ---------- */
-const S={mode:load('mode','solo'),game:'u',players:[],cur:null,run:0,conns:{},code:null,peer:null,secrets:{},next:1};
+const S={mode:load('mode','solo'),game:'u',players:[],cur:null,run:0,log:[],replay:[],conns:{},code:null,peer:null,secrets:{},next:1};
 let G=null,seq=0;
 const N=id=>G.names[id];
 const live=id=>G.ids.includes(id)&&!G.dead.has(id);
@@ -60,6 +62,7 @@ function draw(v,answer,o={}){
       if(!s&&!t.classList.contains('end')){t.classList.add('end');navigator.vibrate?.([200,100,200])}};
     upd();body.push(t);if(o.extend)body.push(h('div',{style:'text-align:center'},link('+ 1 minute',o.extend)));
     setTimeout(()=>{clearInterval(tick);if(t.isConnected)tick=setInterval(upd,250)})}
+  if(v.dire)body.push(h('div',{class:'dire'},h('small',{},'À lire à voix haute'),v.dire));
   if(v.list)body.push(h('div',{class:'gap'},list(...v.list.map((r,i)=>row(r.label,{...r,n:v.numbered&&i+1})))));
   let ready=[];
   if(v.secret){body.push(secretCard(v.secret,()=>ready.forEach(b=>b.disabled=false)))}
@@ -75,24 +78,33 @@ function draw(v,answer,o={}){
   for(const a of v.actions||[]){const b=btn(a.label,()=>go(a.v),a.cls||'');if(v.secret){b.disabled=true;ready.push(b)}foot.push(b)}
   if(v.note)body.push(h('p',{class:'small'},v.note));
   if(o.skip)foot.push(btn('Continuer sans attendre',o.skip,'alt'));
-  screen({title:v.title,sub:v.text,icon:v.icon,body,foot,left:o.left,right:o.right,night:v.night,keep:o.keep,center:!v.list&&!v.pick&&!v.secret&&!v.input})}
+  screen({title:v.title,sub:v.text,icon:v.icon,body,foot,left:o.left,right:o.right,night:v.night,keep:o.keep,center:!v.list&&!v.pick&&!v.secret&&!v.input&&!v.dire})}
 
 /* ---------- Moteur : show() = écran commun, ask() = réponses privées ---------- */
-function settle(c,v){if(S.cur!==c||c.done)return;c.done=true;c.res(v)}
-function show(view){return new Promise(res=>{S.cur={pub:true,view,res,key:++seq};if(view.timer)S.cur.end=Date.now()+view.timer*1000;push()})}
+function settle(c,v){if(S.cur!==c||c.done)return;c.done=true;S.log.push(v??null);persist();c.res(v)}
+/* En reprise, les réponses déjà données sont rejouées sans rien afficher */
+function known(){if(!S.replay.length)return;const v=S.replay.shift();S.log.push(v);return{v}}
+function open_(c){return new Promise(res=>{const p=S.part;S.part=null;S.cur={...c,res,key:++seq};
+  if(c.pub&&c.view.timer)S.cur.end=p?.end||Date.now()+c.view.timer*1000;
+  if(!c.pub){S.cur.ans={};if(p?.ans)for(const i of c.ids)if(i in p.ans&&valid(c.viewOf(i),p.ans[i]))S.cur.ans[i]=p.ans[i]}
+  persist();push()})}
+/* cache : ce que voient les invités quand l'écran est réservé au narrateur */
+async function show(view,cache){const k=known();return k?k.v:open_({pub:true,view,cache})}
 async function ask(ids,viewOf,idle){
   if(S.mode==='solo'){const a={};
     for(const id of ids){await show({icon:'user',title:N(id),text:'Passe le téléphone à '+N(id)+'.\nLes autres ne regardent pas.',actions:[{v:1,label:'Je suis '+N(id)}]});a[id]=await show(viewOf(id))}
     return a}
   if(!ids.length)return{};
-  return new Promise(res=>{S.cur={ids,viewOf,idle,ans:{},res,key:++seq};push()})}
-const pause=ms=>{const r=S.run;return new Promise(res=>setTimeout(()=>{if(r===S.run)res()},ms))};
+  const k=known();return k?k.v:open_({ids,viewOf,idle})}
+const pause=ms=>{if(S.replay.length)return Promise.resolve();const r=S.run;return new Promise(res=>setTimeout(()=>{if(r===S.run)res()},ms))};
 const timed=v=>S.cur.end?{...v,left:Math.max(0,S.cur.end-Date.now())}:v;
 function packet(id){const c=S.cur;
   if(!G)return{view:{icon:'check',title:'Tu es dans la partie',text:'L’hôte va lancer '+(S.game==='u'?'Undercover':'Loup-Garou')+'.',list:S.players.map(p=>({label:p.name,icon:'user'}))}};
+  if(id===0&&G.mj&&c&&!c.pub){const l=c.ids.filter(i=>!(i in c.ans)).length;return{view:{icon:'tels',title:'Les joueurs répondent',text:'En attente de '+plural(l,'joueur')+'.',night:c.idle?.night}}}
   if(!G.ids.includes(id))return{view:{icon:'soleil',title:'Partie en cours',text:'Tu joueras à la prochaine.'}};
   const me=S.secrets[id];if(!c||c.done&&!c.pub)return{view:{title:'Un instant…'},me};
-  if(c.pub){const{actions,pick,input,...v}=c.view;return{view:timed({...v,note:'L’hôte fait avancer la partie.'}),me}}
+  if(c.pub&&c.cache)return{view:c.cache,me};
+  if(c.pub){const{actions,pick,input,dire,...v}=c.view;return{view:timed({...v,note:'L’hôte fait avancer la partie.'}),me}}
   if(c.ids.includes(id)&&!(id in c.ans))return{view:c.viewOf(id),act:true,key:c.key,me};
   const left=c.ids.filter(i=>!(i in c.ans)).length;
   return{view:c.idle||{icon:'check',title:'C’est noté',text:'En attente de '+plural(left,'joueur')+'.'},me}}
@@ -100,7 +112,7 @@ function push(){if(S.mode==='multi')for(const p of S.players)if(p.id)send(p.id,p
 function send(id,m){const c=S.conns[id];if(c?.open)c.send(m)}
 function drawHost(){const c=S.cur;if(!c)return;
   const o={left:h('button',{class:'nav',onclick:askQuit},'Quitter'),right:peek()};
-  if(c.pub)return draw(timed(c.view),v=>settle(c,v),{...o,extend:c.end&&(()=>{c.end=Math.max(Date.now(),c.end)+60000;push()})});
+  if(c.pub)return draw(timed(c.view),v=>settle(c,v),{...o,extend:c.end&&(()=>{c.end=Math.max(Date.now(),c.end)+60000;persist();push()})});
   const p=packet(0);
   draw(p.view,p.act?v=>receive(0,v,c.key):null,{...o,skip:!p.act&&(()=>sheet('Continuer sans attendre ?','Les joueurs qui n’ont pas répondu passent leur tour.',[['Continuer',()=>{settle(c,c.ans)}],['Attendre',null,'alt']]))})}
 function valid(v,x){if(v.pick){const ok=y=>v.pick.options.some(p=>p.v===y),n=v.pick.n||1;
@@ -108,20 +120,37 @@ function valid(v,x){if(v.pick){const ok=y=>v.pick.options.some(p=>p.v===y),n=v.p
   if(v.input)return typeof x==='string'&&x.length<=40;return(v.actions||[]).some(a=>a.v===x)}
 function receive(id,x,key){const c=S.cur;
   if(!c||c.pub||c.done||c.key!==key||!c.ids.includes(id)||id in c.ans||!valid(c.viewOf(id),x))return;
-  c.ans[id]=x;if(c.ids.every(i=>i in c.ans))return settle(c,c.ans);
+  c.ans[id]=x;if(c.ids.every(i=>i in c.ans))return settle(c,c.ans);persist();
   for(const p of S.players)if(p.id&&(p.id===id||p.id in c.ans))send(p.id,packet(p.id));
-  if(id===0||0 in c.ans)drawHost()}
+  if(id===0||0 in c.ans||G.mj||!c.ids.includes(0))drawHost()}
 
 /* Revoir son mot / son rôle */
 function peek(){if(!G||!Object.keys(S.secrets).length)return;
+  if(G.mj)return G.donne&&h('button',{class:'nav',onclick:()=>sheet('Tous les rôles',list(...G.ids.map(i=>row(N(i),{icon:G.role[i],off:!live(i),sub:[nom(i),!live(i)&&'mort',G.lovers?.includes(i)&&'amoureux',G.captain===i&&'Capitaine'].filter(Boolean).join(', ')}))))},'Rôles');
+  if(S.mode==='solo'&&!G.donne)return;
   const lab=G.game==='u'?'mot':'rôle';
   if(S.mode==='multi')return S.secrets[0]&&h('button',{class:'nav',onclick:()=>sheet('Ton '+lab,secretCard(S.secrets[0]))},'Mon '+lab);
   return h('button',{class:'nav',onclick:()=>{const d=sheet('Qui veut revoir son '+lab+' ?',list(...alive().map(i=>row(N(i),{icon:'user',right:icon('droite'),onclick:()=>{d.close();sheet(N(i),secretCard(S.secrets[i]))}}))))}},'Revoir')}
 function askQuit(){sheet('Quitter la partie ?','La manche en cours sera perdue.',[['Quitter',stop,'red'],['Continuer à jouer',null,'alt']])}
-function stop(){S.run++;G=null;S.cur=null;S.secrets={};speechSynthesis?.cancel();setup();lobby()}
+function stop(){S.run++;G=null;S.cur=null;S.secrets={};S.log=[];S.replay=[];S.part=null;R=Math.random;window.speechSynthesis?.cancel();persist();setup();lobby()}
 function lobby(){if(S.mode==='multi')for(const p of S.players)if(p.id)send(p.id,packet(p.id))}
 function start(game,extra){S.run++;S.secrets={};
-  G={game,ids:S.players.map(p=>p.id),names:Object.fromEntries(S.players.map(p=>[p.id,p.name])),dead:new Set(),...extra};awake()}
+  G={game,ids:[...S.ids],names:Object.fromEntries(S.players.map(p=>[p.id,p.name])),dead:new Set(),...extra};awake()}
+
+/* ---------- Sauvegarde et reprise ---------- */
+const VERSION=3;
+function persist(){if(S.replay.length)return;
+  if(!G&&(S.mode==='solo'||!S.code))return save('partie',null);
+  const c=S.cur;save('partie',{version:VERSION,at:Date.now(),mode:S.mode,game:S.game,code:S.code,next:S.next,players:S.players.map(({id,name,token})=>({id,name,token})),
+    jeu:G&&{g:G.game,cfg:S.cfg,seed:S.seed,ids:S.ids,log:S.log,pair:S.pair,scored:S.scored,part:c&&!c.done?{ans:c.ans,end:c.end}:null}})}
+const saved=()=>{const p=load('partie');return p&&p.version===VERSION&&Date.now()-p.at<864e5?p:null};
+function begin(g,cfg,o){S.cur=null;S.cfg=cfg;S.seed=o.seed;S.ids=o.ids;S.log=[];S.replay=[...o.log];S.part=o.part||null;S.pair=o.pair||null;S.scored=!!o.scored;R=seeded(S.seed);
+  return(g==='u'?undercover:loupgarou)(cfg)}
+function resume(){const p=saved();if(!p)return home();
+  S.mode=p.mode;save('mode',p.mode);S.game=p.game;S.players=p.players.map(x=>({...x,on:x.id===0}));S.next=p.next;S.conns={};S.code=p.code;S.view='setup';
+  if(p.mode==='multi'){if(!window.Peer)return sheet('Pas de connexion','Internet est nécessaire pour reprendre cette partie.');connectHost()}
+  if(!p.jeu)return setup();
+  begin(p.jeu.g,p.jeu.cfg,p.jeu).catch(e=>{console.error(e);stop()})}
 
 /* Vote commun aux deux jeux. voix : poids du vote de chacun */
 async function vote({title,text,voters,targets,voix=()=>1,interdit=()=>[]}){
@@ -142,41 +171,44 @@ function openRoom(name){if(!window.Peer)return sheet('Pas de connexion','Interne
   save('me',name);S.players=[{id:0,name,on:true}];S.conns={};S.next=1;S.code=null;connectHost();setup()}
 function connectHost(){const code=S.code||Array.from({length:4},()=>rnd([...'ABCDEFGHJKLMNPQRSTUVWXYZ'])).join('');
   const peer=S.peer=new Peer(PREFIX+code);
-  peer.on('open',()=>{S.code=code;awake();if(!G)setup(true)});
+  peer.on('open',()=>{S.code=code;awake();persist();if(!G&&S.view==='setup')setup(true)});
   peer.on('error',e=>{if(peer!==S.peer)return;if(e.type==='unavailable-id'&&!S.code){peer.destroy();connectHost()}
-    else if(!S.code){closeRoom();setup();sheet('Connexion impossible','Vérifie ta connexion internet, puis réessaie.')}});
+    else if(S.code)setTimeout(()=>{if(peer!==S.peer||peer.open)return;peer.destroy();connectHost()},2500);
+    else{closeRoom();setup();sheet('Connexion impossible','Vérifie ta connexion internet, puis réessaie.')}});
   peer.on('disconnected',()=>setTimeout(()=>{if(peer===S.peer&&!peer.destroyed)peer.reconnect()},1500));
   peer.on('connection',c=>{let id;
     c.on('data',m=>{if(!m||typeof m!=='object')return;
       if(typeof m.join==='string'&&typeof m.token==='string'){
         let p=S.players.find(x=>x.token===m.token);
-        if(!p){const base=m.join.trim().slice(0,16)||'Joueur';let nm=base,k=2;while(S.players.some(x=>x.name.toLowerCase()===nm.toLowerCase()))nm=base+' '+k++;p={id:S.next++,name:nm,token:m.token};S.players.push(p)}
+        if(!p){const base=m.join.trim().slice(0,16)||'Joueur';let nm=base,k=2;while(S.players.some(x=>x.name.toLowerCase()===nm.toLowerCase()))nm=base+' '+k++;p={id:S.next++,name:nm,token:m.token};S.players.push(p);persist()}
         id=p.id;p.on=true;S.conns[id]=c;if(!G){lobby();if(S.view==='setup')setup(true)}else send(id,packet(id))}
       else if(id!==undefined)receive(id,m.v,m.key)});
     c.on('close',()=>{const p=S.players.find(x=>x.id===id);if(p&&S.conns[id]===c){p.on=false;if(!G&&S.view==='setup')setup(true)}})})}
-function closeRoom(){const p=S.peer;S.peer=null;S.code=null;S.conns={};S.players=[];p?.destroy()}
-function kick(id){send(id,{kick:1});const c=S.conns[id];delete S.conns[id];S.players=S.players.filter(p=>p.id!==id);setTimeout(()=>c?.close(),300);lobby();setup(true)}
+function closeRoom(){const p=S.peer;S.peer=null;S.code=null;S.conns={};S.players=[];save('partie',null);p?.destroy()}
+setInterval(()=>{if(S.peer)for(const id in S.conns)send(id,{ping:1})},3000);
+function kick(id){send(id,{kick:1});const c=S.conns[id];delete S.conns[id];S.players=S.players.filter(p=>p.id!==id);persist();setTimeout(()=>c?.close(),300);lobby();setup(true)}
 
 let guest=null;
-function join(name,code){if(!window.Peer)return;save('me',name);
+function join(name,code){if(!window.Peer)return sheet('Pas de connexion','Internet est nécessaire pour rejoindre une partie.');save('me',name);save('invite',{code,name,at:Date.now()});
   let token=load('token');if(!token){token=Math.random().toString(36).slice(2)+Date.now().toString(36);save('token',token)}
   const g=guest={tries:0,ok:false};let last;
   const quit=h('button',{class:'nav',onclick:()=>sheet('Quitter la partie ?','Tu pourras revenir avec le même code.',[['Quitter',()=>leave(),'red'],['Rester',null,'alt']])},'Quitter');
-  const leave=()=>{guest=null;g.peer?.destroy();history.replaceState(null,'',location.pathname);home()};
-  const wait=()=>screen({center:true,icon:'tels',title:g.ok?'Reconnexion…':'Connexion…',sub:'Partie '+code,left:quit});
+  const leave=()=>{guest=null;clearInterval(g.w);save('invite',null);g.peer?.destroy();history.replaceState(null,'',location.pathname);home()};
+  const wait=()=>screen({center:true,icon:'tels',title:g.ok?'Reconnexion…':'Connexion…',sub:g.ok?'L’hôte va revenir. Garde l’appli ouverte.':'Partie '+code,left:quit});
   const fail=()=>screen({center:true,icon:'wifi',title:'Partie introuvable',sub:'Vérifie le code et que l’hôte a bien l’appli ouverte à l’écran.',left:quit,foot:[btn('Réessayer',()=>{g.tries=0;go()}),btn('Changer de code',()=>{leave();joinScreen()},'alt')]});
-  const again=()=>{if(guest!==g||g.t)return;g.peer?.destroy();if(++g.tries>(g.ok?12:2))return fail();wait();g.t=setTimeout(()=>{g.t=0;go()},1500)};
-  function go(){if(guest!==g)return;wait();const peer=g.peer=new Peer();const mine=f=>(...a)=>{if(guest===g&&g.peer===peer)f(...a)};
+  const again=()=>{if(guest!==g||g.t)return;g.peer?.destroy();if(++g.tries>(g.ok?200:3))return fail();if(!g.w8){g.w8=1;wait()}g.t=setTimeout(()=>{g.t=0;go()},1500)};
+  function go(){if(guest!==g)return;if(!g.w8){g.w8=1;wait()}const peer=g.peer=new Peer();const mine=f=>(...a)=>{if(guest===g&&g.peer===peer)f(...a)};
     const to=setTimeout(mine(again),12000);
     peer.on('error',mine(()=>{clearTimeout(to);again()}));
     peer.on('open',mine(()=>{const c=peer.connect(PREFIX+code,{reliable:true});
-      c.on('open',mine(()=>{clearTimeout(to);g.ok=true;g.tries=0;c.send({join:name,token});awake()}));
+      c.on('open',mine(()=>{clearTimeout(to);g.ok=true;g.tries=0;g.vu=Date.now();c.send({join:name,token});awake()}));
       c.on('close',mine(again));
-      c.on('data',mine(m=>{if(m.kick){leave();return sheet('Partie quittée','L’hôte t’a retiré de la partie.')}
+      c.on('data',mine(m=>{g.vu=Date.now();if(m.ping)return;g.w8=0;if(m.kick){leave();return sheet('Partie quittée','L’hôte t’a retiré de la partie.')}
         document.querySelectorAll('dialog').forEach(d=>d.close());
-        const sig=JSON.stringify(m.view);const keep=last===m.view.title&&!m.act;last=m.view.title;
+        const keep=last===m.view.title&&!m.act;last=m.view.title;
         const right=m.me&&h('button',{class:'nav',onclick:()=>sheet(m.me.mot?'Ton mot':'Ton rôle',secretCard(m.me))},m.me.mot?'Mon mot':'Mon rôle');
         draw(m.view,m.act?v=>{screen({center:true,icon:'check',title:'C’est noté',left:quit,right,night:m.view.night});c.send({v,key:m.key})}:null,{left:quit,right,keep})}))}))}
+  g.w=setInterval(()=>{if(guest===g&&g.vu&&!g.t&&Date.now()-g.vu>10000){g.vu=0;again()}},2000);
   go()}
 let lock;async function awake(){try{lock=await navigator.wakeLock?.request('screen')}catch{}}
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState!=='visible')return;if(G||guest||S.peer)awake();if(S.peer?.disconnected&&!S.peer.destroyed)S.peer.reconnect()});
