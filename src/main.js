@@ -25,7 +25,7 @@ function problem(g){const n=nb(g);
   const w=CFG.l.loups+rolesOn().includes('blanc');
   return w>=n/2?'Trop de loups pour '+n+' joueurs.':CFG.l.loups+rolesOn().length>n?'Il y a plus de rôles que de joueurs.':''}
 const canPlay=g=>!problem(g);
-function launch(g){keepCfg();const cfg={...CFG[g]};if(g==='l')cfg.roles=rolesOn();if(g==='k')cfg.but=butK(cfg);if(g==='t'){cfg.oral=1;if(cfg.suspects==='photos')cfg.ph=mesPhotos()}if(g==='c')cfg.eq=Object.fromEntries(S.players.map(p=>[p.id,p.eq]));
+function launch(g){keepCfg();const cfg={...CFG[g]};if(g==='l')cfg.roles=rolesOn();if(g==='k')cfg.but=butK(cfg);if(g==='t'){cfg.oral=1;if(cfg.suspects==='photos')cfg.ph=shuffle(mesPhotos(),Math.random).slice(0,cfg.manches*cfg.tetes)}if(g==='c')cfg.eq=Object.fromEntries(S.players.map(p=>[p.id,p.eq]));
   return begin(g,cfg,{seed:Math.random()*2**31|0,log:[],ids:S.players.map(p=>p.id).filter(i=>!(i===0&&nb(g)<S.players.length))})}
 
 const ART={...SCENE.art};

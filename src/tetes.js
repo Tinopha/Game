@@ -32,28 +32,37 @@ const TETE=(()=>{const P=(f,d,o='')=>`<path fill="${f}" d="${d}" ${o}/>`,C=(f,x,
     const tete=forme===2?B(p,32-w,16.500,2*w,30.500,10):forme===3?P(p,'M20 27Q20 16 32 16T44 27Q49 33 47 39 44 48 32 48T17 39Q15 33 20 27Z'):E(p,32,32,w,forme===1?16.500:15.500);
     return B(FOND[(k*3+(k/8|0)*5)%8],0,0,64,64)+gr(der)+P(hab,'M6 66Q8 51 24 49H40Q56 51 58 66Z')+COL[(k*7+(k/6|0))%6](hab)+B(o,27.500,42,9,9.500,3)+C(p,32-w,33,3.200)+C(p,32+w,33,3.200)+tete+NEZ[(k*2+(k/5|0))%5](o)+YEUX[(k*3+(k/8|0)*3)%8](o)+(ex===EXTRA[2]?'':BOUCHE[(k*5+(k/8|0))%8]())+ex(t,o)+gr(dev)}})();
 /* Mes photos : gardées sur ce téléphone, envoyées seulement aux joueurs de la partie */
-const PHOTOS=Object.fromEntries(load('photos',[])),MAX_PHOTOS=40,ORIG={},mesPhotos=()=>load('photos',[]).map(x=>x[0]);
+const PHOTOS={},MAX_PHOTOS=1000,ORIG={};const RANGS={};let ORDRE=[],rang=0;
+const mesPhotos=()=>ORDRE;
+/* IndexedDB : bien plus de place que localStorage. Les photos de la v18 y sont déplacées au premier lancement. */
+const base=new Promise((ok,ko)=>{const r=indexedDB.open('soiree-jeux',1);r.onupgradeneeded=()=>r.result.createObjectStore('photos',{keyPath:'k'});r.onsuccess=()=>ok(r.result);r.onerror=r.onblocked=()=>ko(r.error)});
+const range=(mode,f)=>base.then(b=>new Promise((ok,ko)=>{const t=b.transaction('photos',mode),r=f(t.objectStore('photos'));t.oncomplete=()=>ok(r?.result);t.onerror=t.onabort=()=>ko(t.error)}));
+const photosPretes=(async()=>{try{const l=(await range('readonly',o=>o.getAll())).sort((a,b)=>a.n-b.n);for(const x of l){PHOTOS[x.k]=x.d;RANGS[x.k]=x.n}ORDRE=[...l.map(x=>x.k),...ORDRE];rang=(l.at(-1)?.n||0)+1;
+  const v=load('photos',[]);let ok=true;for(const[k,d]of v)if(!PHOTOS[k]&&!await gardePhoto(k,d))ok=false;if(v.length&&ok)localStorage.removeItem('photos')}catch{}
+  if(ORDRE.length&&S.view==='setup'&&S.game==='t'&&!document.querySelector('dialog'))setup(true)})();
 const estPhoto=d=>typeof d==='string'&&/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(d)&&d.length<60000;
 const svgTete=k=>{if(PHOTOS[k])return h('img',{class:'face',src:PHOTOS[k],alt:'',draggable:'false'});const s=vig('','face');s.innerHTML=TETE(typeof k==='string'?parseInt(k.slice(1),36)%NB_TETES||0:k);return s};
 const cadre=(im,c)=>{const w=im.width,H=im.height,t=Math.min(w,H)/c.z,b=(v,m)=>Math.max(0,Math.min(m,v));return[b(c.x*w-t/2,w-t),b(c.y*H-t/2,H-t),t]};
 function decoupe(im,c,cv=document.createElement('canvas')){cv.width=cv.height=200;const x=cv.getContext('2d'),[a,b,t]=cadre(im,c);x.fillStyle='#fff';x.fillRect(0,0,200,200);x.imageSmoothingQuality='high';x.drawImage(im,a,b,t,t,0,0,200,200);return cv}
 const ouvre=src=>new Promise((ok,ko)=>{const i=new Image();i.onload=()=>{const f=Math.min(1,900/Math.max(i.naturalWidth,i.naturalHeight)),c=document.createElement('canvas');c.width=Math.max(1,i.naturalWidth*f|0);c.height=Math.max(1,i.naturalHeight*f|0);c.getContext('2d').drawImage(i,0,0,c.width,c.height);ok(c)};i.onerror=ko;i.src=src});
 /* Renvoie faux si le téléphone n'a plus de place */
-function gardePhoto(k,d){const l=load('photos',[]),n=l.find(x=>x[0]===k);if(!d){save('photos',l.filter(x=>x[0]!==k));delete PHOTOS[k];delete ORIG[k];return true}
-  if(n)n[1]=d;else l.push([k,d]);save('photos',l);if(load('photos',[]).find(x=>x[0]===k)?.[1]!==d)return false;PHOTOS[k]=d;return true}
+async function gardePhoto(k,d){try{const neuf=!ORDRE.includes(k);await range('readwrite',o=>o.put({k,d,n:RANGS[k]??=rang++}));PHOTOS[k]=d;if(neuf)ORDRE.push(k);return true}catch{return false}}
+async function jettePhotos(l){try{await range('readwrite',o=>{for(const k of l)o.delete(k)})}catch{return}for(const k of l){delete PHOTOS[k];delete ORIG[k]}ORDRE=ORDRE.filter(k=>!l.includes(k))}
 function albumPhotos(){const box=h('div'),info=h('p',{class:'small',role:'status'}),fichier=h('input',{type:'file',accept:'image/*',multiple:true,hidden:true,onchange:async()=>{const f=[...fichier.files];fichier.value='';let rate=0,plein=false;info.textContent='Ajout en cours…';
-    for(const x of f){if(mesPhotos().length>=MAX_PHOTOS){plein=true;break}const u=URL.createObjectURL(x);
-      try{const im=await ouvre(u),k='p'+Math.random().toString(36).slice(2,9),c={z:1,x:.5,y:im.height>im.width?.4:.5};if(!gardePhoto(k,decoupe(im,c).toDataURL('image/jpeg',.75))){plein=true;break}ORIG[k]={im,c}}catch{rate++}finally{URL.revokeObjectURL(u)}}
-    grille();info.textContent=[plein&&'Album plein : '+MAX_PHOTOS+' photos au maximum.',rate&&plural(rate,'image')+(rate>1?' illisibles.':' illisible.')].filter(Boolean).join(' ')||INFO}});
+    navigator.storage?.persist?.().catch(()=>{});await photosPretes;let n=0,max=false;
+    for(const x of f){if(ORDRE.length>=MAX_PHOTOS){max=true;break}info.textContent='Ajout : '+ ++n+' sur '+f.length+'. Garde l’appli ouverte.';const u=URL.createObjectURL(x);
+      try{const im=await ouvre(u),k='p'+Math.random().toString(36).slice(2,9),c={z:1,x:.5,y:im.height>im.width?.4:.5},d=decoupe(im,c).toDataURL('image/jpeg',.75);im.width=0;if(!await gardePhoto(k,d)){plein=true;break}ORIG[k]={f:x,c}}catch{rate++}finally{URL.revokeObjectURL(u)}}
+    if(!d.isConnected)return S.view==='setup'&&setup(true);
+    grille();info.textContent=[max&&'Album plein : '+MAX_PHOTOS+' photos au maximum.',plein&&'Ce téléphone n’a plus la place de garder d’autres photos.',rate&&plural(rate,'image')+(rate>1?' illisibles.':' illisible.')].filter(Boolean).join(' ')||INFO}});
   const INFO='Touche une photo pour la recadrer ou la supprimer.';
-  const grille=()=>{const l=mesPhotos();info.textContent=l.length?INFO:'Un visage par photo, et des gens d’accord pour jouer les suspects.';
-    box.replaceChildren(btn('Ajouter des photos',()=>fichier.click(),'alt'),h('div',{class:'tetes'},...l.map((k,i)=>h('button',{class:'binette','aria-label':'Photo '+(i+1)+', recadrer',onclick:()=>regle(k)},svgTete(k)))),info)};
-  const regle=async k=>{let o=ORIG[k];if(!o){try{o=ORIG[k]={im:await ouvre(PHOTOS[k]),c:{z:1,x:.5,y:.5}}}catch{return}}
-    const{im,c}=o,cv=h('canvas',{class:'cadre'}),maj=()=>decoupe(im,c,cv),fin=()=>gardePhoto(k,cv.toDataURL('image/jpeg',.75));let p=null;maj();
+  const grille=()=>{const l=mesPhotos();info.textContent=l.length?plural(l.length,'photo')+'. '+INFO:'Un visage par photo, et des gens d’accord pour jouer les suspects.';
+    box.replaceChildren(btn('Ajouter des photos',()=>fichier.click(),'alt'),h('div',{class:'tetes'},...l.map((k,i)=>h('button',{class:'binette','aria-label':'Photo '+(i+1)+', recadrer',onclick:()=>regle(k)},svgTete(k)))),l.length>1&&h('p',{class:'small'},link('Tout supprimer',()=>sheet('Supprimer les '+l.length+' photos ?','Elles seront retirées de l’appli. Tes originaux ne bougent pas.',[['Tout supprimer',()=>{jettePhotos([...l]).then(grille)},'red'],['Annuler',null,'alt']])))||'',info)};
+  const regle=async k=>{const o=ORIG[k],u=o&&URL.createObjectURL(o.f);let im,c;try{im=await ouvre(u||PHOTOS[k]);c=o?.c||{z:1,x:.5,y:.5}}catch{try{im=await ouvre(PHOTOS[k]);c={z:1,x:.5,y:.5}}catch{return}}finally{if(u)URL.revokeObjectURL(u)}
+    const cv=h('canvas',{class:'cadre'}),maj=()=>decoupe(im,c,cv),fin=()=>gardePhoto(k,cv.toDataURL('image/jpeg',.75));let p=null;maj();
     cv.onpointerdown=e=>{p=[e.clientX,e.clientY];cv.setPointerCapture(e.pointerId)};
     cv.onpointermove=e=>{if(!p)return;const[a,b,t]=cadre(im,c),r=t/cv.clientWidth;c.x=(a+t/2-(e.clientX-p[0])*r)/im.width;c.y=(b+t/2-(e.clientY-p[1])*r)/im.height;p=[e.clientX,e.clientY];maj()};
     cv.onpointerup=cv.onpointercancel=()=>{if(p){p=null;fin()}};
-    box.replaceChildren(cv,h('p',{class:'small'},'Glisse pour déplacer, puis zoome.'),h('input',{type:'range',class:'zoom',min:1,max:4,step:.05,value:c.z,'aria-label':'Zoom',oninput:e=>{const[a,b,t]=cadre(im,c);c.x=(a+t/2)/im.width;c.y=(b+t/2)/im.height;c.z=+e.target.value;maj()},onchange:fin}),btn('Valider',()=>{fin();grille()},'alt'),btn('Supprimer cette photo',()=>{gardePhoto(k);grille()},'red'))};
+    box.replaceChildren(cv,h('p',{class:'small'},'Glisse pour déplacer, puis zoome.'),h('input',{type:'range',class:'zoom',min:1,max:4,step:.05,value:c.z,'aria-label':'Zoom',oninput:e=>{const[a,b,t]=cadre(im,c);c.x=(a+t/2)/im.width;c.y=(b+t/2)/im.height;c.z=+e.target.value;maj()},onchange:fin}),btn('Valider',async()=>{await fin();grille()},'alt'),btn('Supprimer cette photo',()=>jettePhotos([k]).then(grille),'red'))};
   grille();const d=sheet('Mes photos',[fichier,box],[['Terminé',null]]);d.addEventListener('close',()=>S.view==='setup'&&setup(true))}
 
 /* La grille : une tête éliminée se couche ; « un » choisit une tête, « multi » en choisit autant qu'on veut */
