@@ -1,4 +1,4 @@
-const JEUX={u:{nom:'Undercover',min:3,unite:'point'},l:{nom:'Loup-Garou',min:5,unite:'victoire'},b:{nom:'Petit bac',min:2,unite:'point'},c:{nom:'Mots codés',facon:'Codenames',min:4,unite:'victoire'},p:{nom:'Plus qu’une',facon:'Uno',min:2,max:10,unite:'victoire'},d:{nom:'Douze',facon:'Skyjo',min:2,max:8,unite:'victoire'},m:{nom:'Top chrono',facon:'Time’s Up',min:4,max:20,unite:'victoire'},t:{nom:'Drôles de têtes',facon:'Délit de faciès',min:2,max:12,unite:'victoire'},k:{nom:'Nouvelle Île',facon:'Catan',min:2,max:6,unite:'victoire'}};
+const JEUX={u:{nom:'Undercover',min:3,unite:'point'},l:{nom:'Loup-Garou',min:5,unite:'victoire'},b:{nom:'Petit bac',min:2,unite:'point'},c:{nom:'Mots codés',min:4,unite:'victoire'},p:{nom:'Plus qu’une',min:2,max:10,unite:'victoire'},d:{nom:'Douze',min:2,max:8,unite:'victoire'},m:{nom:'Top chrono',min:4,max:20,unite:'victoire'},t:{nom:'Drôles de têtes',min:2,max:12,unite:'victoire'},k:{nom:'Nouvelle Île',min:2,max:6,unite:'victoire'}};
 const CFG={u:{under:1,white:0,timer:120,cats:Object.keys(MOTS),custom:true,auto:true,...load('cfg-u',{})},l:{loups:1,roles:[],timer:180,capitaine:true,voix:true,narrateur:'site',auto:true,...load('cfg-l',{})},
  b:{manches:3,timer:120,cats:CATS.slice(0,6),...load('cfg-b',{})},c:{...load('cfg-c',{})},p:{niv:'normal',variante:'classique',manches:1,cumul:false,...load('cfg-p',{})},d:{niv:'normal',fin:100,...load('cfg-d',{})},m:{nb:2,cartes:30,duree:30,manches:3,passer:false,cats:['Personnages','Histoire','Célébrités','Objets'],...load('cfg-m',{})},t:{manches:3,tetes:16,mode:'equipe',suspects:'dessins',...load('cfg-t',{})},k:{niv:'normal',guide:!localStorage.getItem('cfg-k'),points:10,ext:'non',scen:'pecheurs',objectifs:{},route:true,armee:true,maitre:false,gentil:true,equilibre:true,coup:true,entre:true,evts:false,persos:'non',...load('cfg-k',{})}};
 if(CFG.k.iles){CFG.k.ext='iles';delete CFG.k.iles}
@@ -10,10 +10,10 @@ const equipe=t=>S.players.filter(p=>p.eq===t);
 const eqJeu=()=>EQ_T.slice(0,S.game==='m'?CFG.m.nb:2);
 function equipes(){const l=eqJeu();for(const p of S.players)if(!l.includes(p.eq))p.eq=null;for(const p of S.players)if(!p.eq)p.eq=l.reduce((a,b)=>equipe(b).length<equipe(a).length?b:a)}
 /* ---------- Noms des jeux : ceux de noms.json (pour tout le monde), puis ceux choisis sur ce téléphone ---------- */
-const D_NOMS=Object.fromEntries(Object.entries(JEUX).map(([g,j])=>[g,[j.nom,j.facon]])),nomSur=x=>typeof x==='string'?x.trim().slice(0,28):'';
-function nommer(){const site=load('noms-site',{}),moi=load('noms',{});for(const g in JEUX){const[n,f]=D_NOMS[g],x=nomSur(moi[g])||nomSur(site[n])||n;JEUX[g].nom=x;JEUX[g].facon=x===n?f:undefined}}
+const D_NOMS=Object.fromEntries(Object.entries(JEUX).map(([g,j])=>[g,j.nom])),nomSur=x=>typeof x==='string'?x.trim().slice(0,28):'';
+function nommer(){const site=load('noms-site',{}),moi=load('noms',{});for(const g in JEUX){const n=D_NOMS[g];JEUX[g].nom=nomSur(moi[g])||nomSur(site[n])||n}}
 nommer();fetch('noms.json?x='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.json():null).then(n=>{if(!n||typeof n!=='object'||JSON.stringify(n)===JSON.stringify(load('noms-site',{})))return;save('noms-site',n);nommer();if(S.view==='home'&&!document.querySelector('dialog'))home()}).catch(()=>{});
-function renommer(){const moi=load('noms',{}),site=load('noms-site',{}),ch=Object.keys(JEUX).map(g=>{const n=D_NOMS[g][0],i=h('input',{type:'text',maxlength:28,value:moi[g]||'',placeholder:nomSur(site[n])||n,'aria-label':'Nom de '+n,autocomplete:'off'});return[g,i,h('label',{class:'row champ'},h('span',{class:'t'},h('small',{},n),i))]});
+function renommer(){const moi=load('noms',{}),site=load('noms-site',{}),ch=Object.keys(JEUX).map(g=>{const n=D_NOMS[g],i=h('input',{type:'text',maxlength:28,value:moi[g]||'',placeholder:nomSur(site[n])||n,'aria-label':'Nom de '+n,autocomplete:'off'});return[g,i,h('label',{class:'row champ'},h('span',{class:'t'},h('small',{},n),i))]});
   sheet('Noms des jeux',['Écris le nom que tu veux. Laisse vide pour garder celui d’origine. Ces noms ne changent que sur ce téléphone.',h('div',{class:'gap'},list(...ch.map(x=>x[2])))],[['Enregistrer',()=>{save('noms',Object.fromEntries(ch.map(([g,i])=>[g,nomSur(i.value)]).filter(x=>x[1])));nommer();home()}],['Annuler',null,'alt']])}
 const mj=()=>CFG.l.narrateur==='joueur';
 const nb=g=>S.players.length-(g==='l'&&S.mode==='multi'&&mj()?1:0);/* l'hôte narrateur ne joue pas */
@@ -39,11 +39,12 @@ function launch(g){keepCfg();const cfg={...CFG[g]};if(g==='l')cfg.roles=rolesOn(
 
 const ART={...SCENE.art};
 ART.k=()=>{let s='';const c=[[0,197,40],[3,250,40],[2,303,40],[2,170.5,86],[4,223.5,86],[1,276.5,86],[0,329.5,86],[3,197,132],[0,250,132],[1,303,132]],z=3.06,d=c.map(([,x,y])=>'M'+[0,1,2,3,4,5].map(n=>{const a=(60*n-90)*Math.PI/180;return(x/z+10*Math.cos(a)).toFixed(1)+' '+(y/z+10*Math.sin(a)).toFixed(1)}).join('L')+'Z').join('');return`<g transform="scale(${z})"><path class="fonds" d="${d}"/><path class="ecume" d="${d}"/><path class="plage" d="${d}"/>${c.map(([t,x,y],i)=>caseIle(t,x/z,y/z,i)).join('')}<g transform="translate(73.200 23)" class="j0">${batiment(false)}</g><g transform="translate(90.400 23)" class="j1">${batiment(true)}</g></g>`};
-function tile(g,sub){const b=h('button',{class:'tile '+g,onclick:()=>{S.game=g;setup();lobby()}},h('b',{},JEUX[g].nom),JEUX[g].facon&&h('span',{class:'facon'},'Façon '+JEUX[g].facon),h('span',{},sub));
+function tile(g,sub){const b=h('button',{class:'tile '+g,onclick:()=>{S.game=g;setup();lobby()}},h('b',{},JEUX[g].nom),h('span',{},sub));
   b.append(affiche(g));return b}
-function affiche(g,large){const s=document.createElementNS('http://www.w3.org/2000/svg','svg');s.setAttribute('viewBox','ktm'.includes(g)?'0 0 360 136':'0 0 174 200');s.setAttribute('preserveAspectRatio','ktm'.includes(g)||large?'xMaxYMax meet':'xMidYMax meet');s.setAttribute('class','art');s.setAttribute('aria-hidden','true');s.innerHTML=ART[g]();return s}
+/* Drôles de têtes et Top chrono ont deux dessins : carré pour l'accueil, large pour les réglages */
+function affiche(g,large){const long=g==='k'||large&&'tm'.includes(g),s=document.createElementNS('http://www.w3.org/2000/svg','svg');s.setAttribute('viewBox',long?'0 0 360 136':'0 0 174 200');s.setAttribute('preserveAspectRatio',long||large?'xMaxYMax meet':'xMidYMax meet');s.setAttribute('class','art');s.setAttribute('aria-hidden','true');s.innerHTML=(!large&&ART[g+'2']||ART[g])();return s}
 /* Bandeau illustré en haut des réglages */
-const heros=g=>h('div',{class:'heros tile '+g},h('h1',{tabindex:-1},JEUX[g].nom),JEUX[g].facon&&h('span',{class:'facon'},'Façon '+JEUX[g].facon),affiche(g,true));
+const heros=g=>h('div',{class:'heros tile '+g},h('h1',{tabindex:-1},JEUX[g].nom),affiche(g,true));
 const abandon=()=>{clearTimeout(attente);attente=0;save('partie',null);save('invite',null);home()};
 function askResume(){const p=saved(),i=load('invite');
   if(p)sheet('Partie en cours',(p.jeu?JEUX[p.jeu.g].nom:'Salon '+p.code)+', '+plural(p.players.length,'joueur')+'. Tu peux reprendre exactement où vous en étiez.',[['Reprendre',()=>resume()],['Abandonner',abandon,'red']]);
