@@ -1,3 +1,5 @@
+const classement=(ids,pts,gain)=>[...ids].sort((a,b)=>pts[b]-pts[a]).map(i=>({label:N(i),sub:gain?'+'+(gain[i]||0):null,right:plural(pts[i],'point')}));
+function gagnants(pts){const m=Math.max(...G.ids.map(i=>pts[i])),w=G.ids.filter(i=>pts[i]===m);return{w,titre:w.length>1?'Égalité':N(w[0])+' gagne'}}
 const CATS=['Prénom','Animal','Pays','Ville','Métier','Fruit ou légume','Objet','Plat','Marque','Célébrité','Film ou série','Sport','Vêtement','Chanson','Partie du corps'];
 const brut=s=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/œ/g,'oe').trim();
 const bonneLettre=(s,L)=>{const b=brut(s),l=L.toLowerCase();return b.replace(/^[^a-z0-9]+/,'')[0]===l||b.replace(/^(l['’]|d['’]|le |la |les |un |une |des )/,'')[0]===l};

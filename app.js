@@ -175,9 +175,9 @@ function persist(){if(S.replay.length)return;
   if(!G&&(S.mode==='solo'||!S.code))return save('partie',null);
   const c=S.cur;save('partie',{version:VERSION,at:Date.now(),mode:S.mode,game:S.game,code:S.code,next:S.next,players:S.players.map(({id,name,token,eq})=>({id,name,token,eq})),
     jeu:G&&{g:G.game,cfg:S.cfg,seed:S.seed,ids:S.ids,log:S.log,pair:S.pair,scored:S.scored,part:c&&!c.done?{ans:c.ans,end:c.end}:null}})}
-const saved=()=>{const p=load('partie');return p&&p.version===VERSION&&Date.now()-p.at<864e5?p:null};
+const saved=()=>{const p=load('partie');return p&&p.version===VERSION&&JEUX[p.game]&&(!p.jeu||JEUX[p.jeu.g])&&Date.now()-p.at<864e5?p:null};
 function begin(g,cfg,o){S.cur=null;S.cfg=cfg;S.seed=o.seed;S.ids=o.ids;S.log=[];S.replay=[...o.log];S.part=o.part||null;S.pair=o.pair||null;S.scored=!!o.scored;R=seeded(S.seed);
-  return{u:undercover,l:loupgarou,i:intrus,b:petitbac,c:motscodes}[g](cfg)}
+  return{u:undercover,l:loupgarou,b:petitbac,c:motscodes}[g](cfg)}
 function resume(){const p=saved();if(!p)return home();
   S.mode=p.mode;save('mode',p.mode);S.game=p.game;S.players=p.players.map(x=>({...x,on:x.id===0}));S.next=p.next;S.conns={};S.code=p.code;S.view='setup';
   if(p.mode==='multi'){if(!window.Peer)return sheet('Pas de connexion','Internet est nécessaire pour reprendre cette partie.');connectHost()}

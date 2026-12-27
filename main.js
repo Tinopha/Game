@@ -1,6 +1,6 @@
-const JEUX={u:{nom:'Undercover',min:3,unite:'point'},l:{nom:'Loup-Garou',min:5,unite:'victoire'},i:{nom:'L’Intrus',min:3,unite:'point'},b:{nom:'Petit bac',min:2,unite:'point'},c:{nom:'Mots codés',min:4,unite:'victoire'}};
+const JEUX={u:{nom:'Undercover',min:3,unite:'point'},l:{nom:'Loup-Garou',min:5,unite:'victoire'},b:{nom:'Petit bac',min:2,unite:'point'},c:{nom:'Mots codés',min:4,unite:'victoire'}};
 const CFG={u:{under:1,white:0,timer:120,cats:Object.keys(MOTS),custom:true,auto:true,...load('cfg-u',{})},l:{loups:1,roles:[],timer:180,capitaine:true,voix:true,narrateur:'site',auto:true,...load('cfg-l',{})},
- i:{manches:5,timer:120,reveler:true,...load('cfg-i',{})},b:{manches:3,timer:120,cats:CATS.slice(0,6),...load('cfg-b',{})},c:{...load('cfg-c',{})}};
+ b:{manches:3,timer:120,cats:CATS.slice(0,6),...load('cfg-b',{})},c:{...load('cfg-c',{})}};
 const keepCfg=()=>{for(const g in CFG)save('cfg-'+g,CFG[g])};
 const equipe=t=>S.players.filter(p=>p.eq===t);
 function equipes(){for(const p of S.players)if(!p.eq)p.eq=equipe('b').length<=equipe('r').length?'b':'r'}
@@ -14,7 +14,6 @@ function problem(g){const n=nb(g);
   if(n<JEUX[g].min)return'Il faut au moins '+JEUX[g].min+' joueurs'+(g==='l'&&mj()?', sans le narrateur.':'.');
   if(g==='c')return equipe('b').length<2||equipe('r').length<2?'Il faut au moins 2 joueurs par équipe.':'';
   if(g==='b')return CFG.b.cats.length<2?'Choisis au moins 2 catégories.':'';
-  if(g==='i')return'';
   if(g==='u'){const b=CFG.u.under+CFG.u.white;return b<1?'Ajoute au moins un imposteur.':b>=n/2?'Trop d’imposteurs pour '+n+' joueurs.':''}
   const w=CFG.l.loups+rolesOn().includes('blanc');
   return w>=n/2?'Trop de loups pour '+n+' joueurs.':CFG.l.loups+rolesOn().length>n?'Il y a plus de rôles que de joueurs.':''}
@@ -25,23 +24,21 @@ function launch(g){keepCfg();const cfg={...CFG[g]};if(g==='l')cfg.roles=rolesOn(
 const ART={
 u:()=>{let s='';for(let r=0;r<2;r++)for(let c=0;c<4;c++)s+=`<circle cx="${27+c*40}" cy="${128+r*40}" r="13" fill="${r===0&&c===2?'#0071e3':'currentColor'}" opacity="${r===0&&c===2?1:.13}"/>`;return s},
 l:()=>'<circle cx="114" cy="158" r="54" fill="#f5f5f7"/><circle cx="94" cy="142" r="9" fill="#d9d9de"/><circle cx="128" cy="166" r="14" fill="#d9d9de"/><circle cx="122" cy="126" r="5" fill="#d9d9de"/>',
-i:()=>[0,1,2,3].map(k=>`<rect x="20" y="${108+k*22}" width="${k===2?62:134}" height="12" rx="6" fill="${k===2?'#ff9500':'currentColor'}" opacity="${k===2?1:.13}"/>`).join(''),
 b:()=>'<g fill="none" stroke="currentColor" stroke-width="1.5" opacity=".2"><path d="M20 184h134M92 156h62M92 128h62"/></g><text x="18" y="172" font-size="78" font-weight="700" fill="#34c759" font-family="-apple-system,Segoe UI,Roboto,sans-serif">B</text>',
-c:()=>{const k='bnrnbnrbnrxnrbnbrnbnrn';let s='';for(let r=0;r<2;r++)for(let c=0;c<8;c++){const x=k[r*8+c];s+=`<rect x="${20+c*41}" y="${88+r*30}" width="35" height="24" rx="6" fill="${{b:'#0071e3',r:'#e0383e',x:'currentColor',n:'currentColor'}[x]}" opacity="${x==='n'?.13:x==='x'?.85:1}"/>`}return s}};
-function tile(g,sub){const b=h('button',{class:'tile '+g,onclick:()=>{S.game=g;setup();lobby()}},h('b',{},JEUX[g].nom),h('span',{},sub)),w=g==='c';
-  const s=document.createElementNS('http://www.w3.org/2000/svg','svg');s.setAttribute('viewBox',w?'0 0 360 160':'0 0 174 200');s.setAttribute('preserveAspectRatio','xMidYMax meet');s.setAttribute('class','art');s.setAttribute('aria-hidden','true');s.innerHTML=ART[g]();b.append(s);return b}
+c:()=>{const k='bnrnnrbxrbnb';let s='';for(let r=0;r<3;r++)for(let c=0;c<4;c++){const x=k[r*4+c];s+=`<rect x="${20+c*34.5}" y="${108+r*26}" width="30" height="21" rx="6" fill="${{b:'#0071e3',r:'#e0383e'}[x]||'currentColor'}" opacity="${x==='n'?.13:x==='x'?.85:1}"/>`}return s}};
+function tile(g,sub){const b=h('button',{class:'tile '+g,onclick:()=>{S.game=g;setup();lobby()}},h('b',{},JEUX[g].nom),h('span',{},sub));
+  const s=document.createElementNS('http://www.w3.org/2000/svg','svg');s.setAttribute('viewBox','0 0 174 200');s.setAttribute('preserveAspectRatio','xMidYMax meet');s.setAttribute('class','art');s.setAttribute('aria-hidden','true');s.innerHTML=ART[g]();b.append(s);return b}
 const abandon=()=>{save('partie',null);save('invite',null);home()};
 function askResume(){const p=saved(),i=load('invite');
   if(p)sheet('Partie en cours',(p.jeu?JEUX[p.jeu.g].nom:'Salon '+p.code)+', '+plural(p.players.length,'joueur')+'. Tu peux reprendre exactement où vous en étiez.',[['Reprendre',()=>resume()],['Abandonner',abandon,'red']]);
   else if(i&&Date.now()-i.at<216e5)sheet('Partie en cours','Tu jouais dans la partie '+i.code+'.',[['Revenir dans la partie',()=>join(i.name,i.code)],['Quitter la partie',abandon,'red']])}
 function home(){S.view='home';const p=saved(),i=load('invite');
-  screen({title:'Soirée Jeux',body:[h('div',{class:'bento'},tile('u','Dès 3 joueurs'),tile('l','Dès 5 joueurs'),tile('i','Dès 3 joueurs'),tile('b','Dès 2 joueurs'),tile('c','Deux équipes, dès 4 joueurs')),
+  screen({title:'Soirée Jeux',body:[h('div',{class:'bento'},tile('u','Dès 3 joueurs'),tile('l','Dès 5 joueurs'),tile('b','Dès 2 joueurs'),tile('c','Dès 4 joueurs')),
     list((S.peer||p||i&&Date.now()-i.at<216e5)&&row('Reprendre la partie',{icon:'reprise',sub:p?(p.jeu?JEUX[p.jeu.g].nom:'Salon '+p.code):i?'Partie '+i.code:null,right:icon('droite'),onclick:()=>S.peer?setup():askResume()}),row('Rejoindre une partie',{icon:'tels',sub:S.code?null:'Avec le code de l’hôte',right:icon('droite'),onclick:()=>joinScreen()}),row('Scores',{icon:'trophee',right:icon('droite'),onclick:scores}))]})}
 function scores(){const s=load('points',{}),part=g=>{const unit=JEUX[g].unite,e=Object.entries(s[g]||{}).sort((a,b)=>b[1]-a[1]);return e.length?[h('h2',{},JEUX[g].nom),list(...e.map(([n,p],i)=>row(n,{n:i+1,right:plural(p,unit)})))]:[]};
   const all=Object.keys(JEUX).flatMap(part);
   sheet('Scores',all.length?all:'Les scores apparaîtront après votre première partie.',[...(all.length?[['Remettre à zéro',()=>{save('points',{})},'red']]:[]),['Fermer',null,'alt']])}
 function rules(g){
-  if(g==='i')return sheet('L’Intrus',['Tout le monde reçoit la même question, sauf l’intrus, qui en a une presque identique. Personne ne sait qui c’est.\n\nChacun répond, puis les réponses s’affichent. Débattez, et votez pour démasquer l’intrus. S’il comprend que c’est lui, à lui de bluffer.',h('h2',{},'Les points'),list(row('Tu votes pour l’intrus',{right:'2 pts'}),row('L’intrus n’est pas démasqué',{right:'3 pts'})),h('p',{class:'small'},'Avec un seul téléphone, tout le groupe marque 2 points si l’intrus est démasqué.')]);
   if(g==='b')return sheet('Petit bac',['Une lettre est tirée au sort. Trouve un mot commençant par cette lettre dans chaque catégorie.\n\nLe premier qui remplit tout arrête la manche : les autres ont encore 10 secondes. Avec un seul téléphone, on écrit sur papier et l’appli gère la lettre, le temps et les points.',h('h2',{},'Les points'),list(row('Réponse unique',{right:'10 pts'}),row('Même réponse qu’un autre',{right:'5 pts'}),row('Réponse fausse ou vide',{right:'0 pt'}))]);
   if(g==='c')return sheet('Mots codés',['Deux équipes, 25 mots. Seuls les chefs connaissent la couleur de chaque mot.\n\nÀ son tour, le chef donne un seul mot et un nombre, par exemple « océan, 3 ». Son équipe révèle des mots un par un, au maximum un de plus que le nombre annoncé.',h('h2',{},'Quand un mot est révélé'),list(row('De ta couleur',{sub:'Vous pouvez continuer.'}),row('Neutre ou adverse',{sub:'Votre tour s’arrête.'}),row('Mot piège',{sub:'Vous perdez aussitôt.'})),h('p',{class:'small'},'La première équipe dont tous les mots sont trouvés gagne.')]);
   if(g==='u')return sheet('Undercover',['Presque tout le monde reçoit le même mot. L’Undercover en a un très proche, sans le savoir. Mr White n’en a pas.\n\nÀ chaque tour, donnez un indice, discutez, puis éliminez un joueur.',h('h2',{},'Qui gagne ?'),list(row('Civils',{sub:'Si tous les imposteurs sont éliminés.',right:'2 pts'}),row('Undercover',{sub:'S’il ne reste plus qu’un civil.',right:'10 pts'}),row('Mr White',{sub:'Comme l’Undercover, ou s’il devine le mot en étant éliminé.',right:'6 pts'}))]);
@@ -74,9 +71,7 @@ function setup(keep){S.view='setup';const g=S.game,c=CFG[g],re=()=>{keepCfg();se
   body.push(list(...rows));
   const n=nb(g),cap=Math.max(1,Math.ceil(n/2)-1);
   const manches=()=>list(stepper('Manches',c.manches,1,10,v=>set('manches',v),{icon:'reprise'}));
-  if(g==='i')body.push(h('h2',{},'Partie'),list(stepper('Manches',c.manches,1,10,v=>set('manches',v),{icon:'reprise'}),toggle('Révéler la question',c.reveler,v=>set('reveler',v),{icon:'aide',sub:'La question commune s’affiche pendant le débat'}),
-      row('Mes questions',{icon:'crayon',sub:plural(load('questions',[]).length,'paire'),right:icon('droite'),onclick:()=>mesPaires('questions','Mes questions','Quel est ton fromage préféré ? / Quel fromage sent le plus fort ?',90)})));
-  else if(g==='b'){const perso=load('cats',[]);body.push(h('h2',{},'Partie'),manches(),h('h2',{},'Catégories'),h('div',{class:'chips'},...[...CATS,...perso].map(k=>h('button',{'aria-pressed':String(c.cats.includes(k)),onclick:()=>set('cats',c.cats.includes(k)?c.cats.filter(x=>x!==k):[...c.cats,k])},k))),
+  if(g==='b'){const perso=load('cats',[]);body.push(h('h2',{},'Partie'),manches(),h('h2',{},'Catégories'),h('div',{class:'chips'},...[...CATS,...perso].map(k=>h('button',{'aria-pressed':String(c.cats.includes(k)),onclick:()=>set('cats',c.cats.includes(k)?c.cats.filter(x=>x!==k):[...c.cats,k])},k))),
       h('div',{style:'margin-top:12px'},list(row('Mes catégories',{icon:'crayon',sub:plural(perso.length,'catégorie'),right:icon('droite'),onclick:mesCats}))))}
   else if(g==='c')body.push(h('div',{class:'gap'},btn('Mélanger les équipes',()=>{shuffle(S.players,Math.random).forEach((p,i)=>p.eq=i%2?'r':'b');persist();re()},'alt')),h('p',{class:'small'},'Touche une équipe pour en changer. Les chefs sont tirés au sort à chaque partie.'));
   else if(g==='u'){
@@ -109,4 +104,5 @@ function joinScreen(code=''){S.view='join';if(S.peer)closeRoom();
 
 if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 const invite=(new URLSearchParams(location.search).get('code')||'').toUpperCase().replace(/[^A-Z]/g,'').slice(0,4);
+['cfg-i','questions','used-q'].forEach(k=>{try{localStorage.removeItem(k)}catch{}});
 if(invite)joinScreen(invite);else{home();askResume()}
