@@ -22,7 +22,8 @@ const carteVue=(f,V)=>{const y=TYPES[f.t]||[];return{c:f.c||(V==='joker'?FACES[0
 /* Un tour : en mode un téléphone, on passe l'appareil si le joueur change */
 async function tour(id,view,idle,resume){
   if(S.mode==='multi')return(await ask([id],()=>view,idle))[id]??null;
-  if(G.tenu!==id){await show({icon:'user',title:N(id),text:(resume?resume+'\n\n':'')+'Passe le téléphone à '+N(id)+'.\nLes autres ne regardent pas.',actions:[{v:1,label:'Je suis '+N(id)}]});G.tenu=id}
+  if(estBot(id))return joueBot(id,view,idle);
+  if(G.tenu!==id&&!seul()){await show({icon:'user',title:N(id),text:(resume?resume+'\n\n':'')+'Passe le téléphone à '+N(id)+'.\nLes autres ne regardent pas.',actions:[{v:1,label:'Je suis '+N(id)}]});G.tenu=id}
   return show(view)}
 
 async function plusquune(cfg){
@@ -78,7 +79,7 @@ async function manchePQ(cfg){
         const n=tire(i,1);note(N(i)+' pioche.');
         const k=main[i].length-1,joue=n&&ok(i,main[i][k]);let y=null;
         if(joue)y=await tour(i,base(i,(c,q)=>q===k,{passe:'Garder la carte',title:'Tu peux la jouer'}),attente(i));
-        else if(n&&S.mode==='solo')await show({night:nuit(),title:'Carte piochée',text:'Tu ne peux pas la jouer.',regles:V,table:table(i),main:[{...carteVue(f(main[i][k]),V)}],actions:[{v:1,label:'Finir mon tour'}]});
+        else if(n&&S.mode==='solo'&&!estBot(i))await show({night:nuit(),title:'Carte piochée',text:'Tu ne peux pas la jouer.',regles:V,table:table(i),main:[{...carteVue(f(main[i][k]),V)}],actions:[{v:1,label:'Finir mon tour'}]});
         x=y&&!y.p?y:null}
       else{x=null;note(N(i)+' passe.')}
       if(!x){i=suivant(i);continue}}

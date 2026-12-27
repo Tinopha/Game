@@ -61,7 +61,7 @@ async function ile(cfg){
   const nbPorts=i=>somme(I.ports.map(e=>{const b=[bat[I.are[e].a],bat[I.are[e].b]].find(b=>b?.j===i);return b?b.ville?2:1:0}));
   const majPorts=i=>{if(cfg.maitre&&!dec&&plusPorts!==i&&nbPorts(i)>=3&&(plusPorts==null||nbPorts(i)>nbPorts(plusPorts))){plusPorts=i;note(N(i)+' devient maître des ports.')}};
   const taux=i=>{const t=nCartes(nr,()=>evt?.k==='marche'||dec&&perso[i]==='marchand'?2:perso[i]==='marchand'||dec?3:4);if(evt?.k!=='tempete'&&!dec)I.ports.forEach((e,k)=>{if([I.are[e].a,I.are[e].b].some(s=>bat[s]?.j===i)){if(ports[k]===5)t.forEach((n,r)=>t[r]=Math.min(n,3));else t[ports[k]]=2}});X.taux?.(i,t);return t};
-  const regles={ext,scen:cfg.scen,iles,points:but,gentil:cfg.gentil,equilibre:cfg.equilibre,coup:cfg.coup,evts:cfg.evts,persos:cfg.persos,route:cfg.route,armee:cfg.armee,maitre:cfg.maitre,entre:grand&&cfg.entre};
+  const regles={ext,scen:cfg.scen,iles,points:but,gentil:cfg.gentil,equilibre:cfg.equilibre,coup:cfg.coup,evts:cfg.evts,persos:cfg.persos,route:cfg.route,armee:cfg.armee,maitre:cfg.maitre,guide:cfg.guide,entre:grand&&cfg.entre};
   let actif=ordre[0];
   const vue=i=>({kind:'ile',ile:{t:type,n:num,b:bandit,p:ports,pi:pirate,x:Object.entries(bato).map(([e,b])=>[+e,rang(b.j)]),r:Object.entries(routes).map(([e,j])=>[+e,rang(j)]),s:Object.entries(bat).map(([s,b])=>[+s,rang(b.j),b.ville]),...X.plan?.(i)},infos:X.infos?.(i)||null,coup,
     joueurs:ordre.map((j,c)=>({nom:N(j),c,pts:visibles(j),n:somme(main[j]),dev:dev[j].length,gardes:gardes[j],long:long[j],route:plusRoute===j,armee:plusArmee===j,maitre:plusPorts===j,iles:colons[j].length,ports:cfg.maitre?nbPorts(j):0,perso:perso[j],tour:j===actif,...X.joueur?.(j)})),regles,evt,couts:main[i]?Object.fromEntries(Object.keys(COUTS).map(k=>[k,cout(i,k)])):COUTS,des,text:log.join(' '),
@@ -151,8 +151,10 @@ async function ile(cfg){
       else if(x.a==='bouge'){delete bato[x.s];bato[x.v]={j:i,n:tourN};bouge=true;note(N(i)+' déplace un bateau.');majRoute()}
       else if(x.a==='banque'){rend(i,x.d);x.r.forEach((n,r)=>prend(i,r,n));note(N(i)+' échange '+listeRes(x.d)+' contre '+listeRes(x.r)+'.')}
       else if(x.a==='offre'){offres++;const a0=(j,r)=>r.every((n,q)=>main[j][q]>=n),dit=o=>listeRes(o.d)+' contre '+listeRes(o.r),txt=N(i)+' donne '+dit(x)+'.';let q=null;
-        if(S.mode==='solo'){const pr=ordre.filter(j=>j!==i&&a0(j,x.r));if(!pr.length)note('Personne ne peut accepter cet échange.');
-          else{const j=await un(i,{title:'Qui accepte ?',text:txt+' Négociez à voix haute.',choix:pr.map(j=>({v:j,label:N(j)})),non:'Personne'});if(pr.includes(j))q={j,...x};else note('Échange refusé.')}}
+        if(S.mode==='solo'){const pr=ordre.filter(j=>j!==i&&a0(j,x.r)&&(!estBot(j)||robotAccepte({...vue(j),recue:{d:x.d,r:x.r}})));if(!pr.length)note('Personne ne veut de cet échange.');
+          /* Un robot propose : un autre robot accepte, sinon le joueur seul à table répond */
+          else if(estBot(i)){const b=pr.find(estBot),p=pr.find(j=>!estBot(j));if(b!=null)q={j:b,...x};else if(seul()&&await tour(p,{...vue(p),title:'Échange proposé',text:txt,choix:[{v:'oui',label:'Accepter'}],non:'Refuser'},null)==='oui')q={j:p,...x};else note('Échange refusé.')}
+          else{const j=await un(i,{title:'Qui accepte ?',text:txt+(humains().length>1?' Négociez à voix haute.':''),choix:pr.map(j=>({v:j,label:N(j)})),non:'Personne'});if(pr.includes(j))q={j,...x};else note('Échange refusé.')}}
         else{const autres=ordre.filter(j=>j!==i&&somme(main[j])),a=await ask(autres,j=>({...vue(j),title:'Échange proposé',text:txt+(a0(j,x.r)?'':' Tu n’as pas ce qu’il faut, mais tu peux proposer autre chose.'),recue:{d:x.d,r:x.r},contre:true,choix:a0(j,x.r)?[{v:'oui',label:'Accepter'}]:[],non:'Refuser'}),j=>({...vue(j),title:'Échange proposé',text:txt}),{limite:45});
           const rep=autres.filter(j=>a[j]).map(j=>a[j]==='oui'?{j,d:x.d,r:x.r,oui:true}:{j,d:a[j].d,r:a[j].r}),ok=rep.filter(o=>a0(i,o.d)&&a0(o.j,o.r));
           for(const o of rep)if(!ok.includes(o))note(N(i)+' ne peut pas payer la contre-offre de '+N(o.j)+'.');

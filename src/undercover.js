@@ -31,7 +31,7 @@ async function undercover(cfg){
 async function endU(title,text,win,[civ,und],cfg,only){
   const w=G.ids.filter(i=>win.includes(G.role[i])&&(!only||only.includes(i)));addScores('u',w,i=>PTS[G.role[i]]);
   finish('u',cfg,{title,text:text+'\nCivils : '+civ+'\nUndercover : '+und,list:G.ids.map(i=>({label:N(i),icon:'user',sub:G.role[i],right:w.includes(i)?'+'+PTS[G.role[i]]:''}))})}
-function addScores(g,ids,pts){if(S.scored)return;S.scored=true;const s=load('points',{});s[g]??={};ids.forEach(i=>s[g][N(i)]=(s[g][N(i)]||0)+pts(i));save('points',s)}
+function addScores(g,ids,pts){if(S.scored)return;S.scored=true;const s=load('points',{});s[g]??={};ids.filter(i=>!estBot(i)).forEach(i=>s[g][N(i)]=(s[g][N(i)]||0)+pts(i));save('points',s)}
 async function finish(g,cfg,v){S.secrets={};
   const r=await show({icon:'trophee',...v,actions:[{v:'again',label:'Rejouer'},{v:'menu',label:'Changer les réglages',cls:'alt'}]});
   if(r==='again'&&canPlay(g))return launch(g);stop()}

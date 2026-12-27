@@ -1,6 +1,6 @@
 const JEUX={u:{nom:'Undercover',min:3,unite:'point'},l:{nom:'Loup-Garou',min:5,unite:'victoire'},b:{nom:'Petit bac',min:2,unite:'point'},c:{nom:'Mots codés',facon:'Codenames',min:4,unite:'victoire'},p:{nom:'Plus qu’une',facon:'Uno',min:2,max:10,unite:'victoire'},d:{nom:'Douze',facon:'Skyjo',min:2,max:8,unite:'victoire'},k:{nom:'Nouvelle Île',facon:'Catan',min:2,max:6,unite:'victoire'}};
 const CFG={u:{under:1,white:0,timer:120,cats:Object.keys(MOTS),custom:true,auto:true,...load('cfg-u',{})},l:{loups:1,roles:[],timer:180,capitaine:true,voix:true,narrateur:'site',auto:true,...load('cfg-l',{})},
- b:{manches:3,timer:120,cats:CATS.slice(0,6),...load('cfg-b',{})},c:{...load('cfg-c',{})},p:{variante:'classique',manches:1,cumul:false,...load('cfg-p',{})},d:{fin:100,...load('cfg-d',{})},k:{points:10,ext:'non',scen:'pecheurs',objectifs:{},route:true,armee:true,maitre:false,gentil:true,equilibre:true,coup:true,entre:true,evts:false,persos:'non',...load('cfg-k',{})}};
+ b:{manches:3,timer:120,cats:CATS.slice(0,6),...load('cfg-b',{})},c:{...load('cfg-c',{})},p:{niv:'normal',variante:'classique',manches:1,cumul:false,...load('cfg-p',{})},d:{niv:'normal',fin:100,...load('cfg-d',{})},k:{niv:'normal',guide:!localStorage.getItem('cfg-k'),points:10,ext:'non',scen:'pecheurs',objectifs:{},route:true,armee:true,maitre:false,gentil:true,equilibre:true,coup:true,entre:true,evts:false,persos:'non',...load('cfg-k',{})}};
 if(CFG.k.iles){CFG.k.ext='iles';delete CFG.k.iles}
 const BUTS={non:[7,8,10,12],iles:[10,12,14],chevaliers:[9,11,13],pecheurs:[8,10,12],rivieres:[8,10,12],caravanes:[8,10,12],attaque:[8,10,12],chariots:[9,11,13],decouvreurs:[10,13,17]},butK=c=>{const k=c.ext==='marchands'?c.scen:c.ext;return c.objectifs[k]||(k==='non'?10:BUTS[k].at(-1)===17?13:BUTS[k][k==='iles'?1:/chev|char|cara|atta/.test(k)?2:1])},EXTN={non:['Sans','Le jeu de base.'],iles:['Les îles','Bateaux, pirate, rivières d’or et petites îles.'],chevaliers:['Villes et chevaliers','Marchandises, métropoles, chevaliers et attaques de barbares.'],marchands:['Marchands et barbares','Cinq scénarios différents.'],decouvreurs:['Pirates et découvreurs','Explore des terres inconnues et remplis trois missions.']};
 if(typeof CFG.k.persos!=='string')CFG.k.persos=CFG.k.persos?'choix':'non';
@@ -14,7 +14,8 @@ function auto(){let n=nb('u');
   n=nb('l');if(CFG.l.auto)Object.assign(CFG.l,conseil(n))}
 const rolesOn=()=>CFG.l.roles.filter(r=>S.mode==='solo'||mj()||!ROLES[r].solo);
 function problem(g){const n=nb(g);
-  if(n<JEUX[g].min)return'Il faut au moins '+JEUX[g].min+' joueurs'+(g==='l'&&mj()?', sans le narrateur.':'.');
+  if('pdk'.includes(g)&&!S.players.some(p=>!p.bot))return'Ajoute au moins un joueur.';
+  if(n<JEUX[g].min)return'Il faut au moins '+JEUX[g].min+' joueurs'+(g==='l'&&mj()?', sans le narrateur.':'pdk'.includes(g)?'. Ajoute quelqu’un, ou un robot.':'.');
   if(JEUX[g].max&&n>JEUX[g].max)return'Pas plus de '+JEUX[g].max+' joueurs.';
   if('pdk'.includes(g))return'';
   if(g==='c')return equipe('b').length<2||equipe('r').length<2?'Il faut au moins 2 joueurs par équipe.':'';
@@ -65,8 +66,8 @@ const stepper=(label,val,min,max,set,o={})=>row(label,{...o,right:h('span',{clas
 const toggle=(label,on,set,o={})=>row(label,{...o,right:h('span',{class:'sw'}),attr:{role:'switch','aria-checked':String(!!on),disabled:o.off},onclick:()=>set(!on)});
 const seg=(items,val,set)=>h('div',{class:'seg'},...items.map(([v,l])=>h('button',{'aria-pressed':String(v===val),onclick:()=>v!==val&&set(v)},l)));
 const TIMES=[[0,'Sans'],[60,'1 min'],[120,'2 min'],[180,'3 min'],[300,'5 min']];
-function setup(keep){S.view='setup';ambiance(S.game,S.players.map(p=>p.name));const g=S.game,c=CFG[g],re=()=>{keepCfg();setup(true)},set=(k,v,man)=>{c[k]=v;if(man)c.auto=false;re()};
-  if(S.mode==='solo'&&!S.players.length)S.players=load('names',[]).map((name,i)=>({id:i,name}));
+function setup(keep){S.view='setup';if(!'pdk'.includes(S.game)&&S.players.some(p=>p.bot))S.players=S.players.filter(p=>!p.bot);const g=S.game,c=CFG[g],re=()=>{keepCfg();setup(true)},set=(k,v,man)=>{c[k]=v;if(man)c.auto=false;re()};
+  if(S.mode==='solo'&&!S.players.length)S.players=load('names',[]).map((name,i)=>({id:i,name,av:load('avs',{})[name]}));ambiance(S.game,S.players.map(p=>[p.name,p.av,p.bot]));
   if(g==='c')equipes();auto();const body=[h('div',{class:'gap'},seg([['solo','Un seul téléphone'],['multi','Chacun le sien']],S.mode,m=>{if(S.mode==='multi')closeRoom();S.mode=m;save('mode',m);S.players=[];setup(true)}))];
   const room=S.mode==='solo'||S.peer;
   if(S.mode==='multi'&&!S.peer){
@@ -80,18 +81,21 @@ function setup(keep){S.view='setup';ambiance(S.game,S.players.map(p=>p.name));co
       window.qrcode?dessine():lib('qrcode.js','qrcode').then(dessine,()=>qr.remove());
       body.push(h('div',{class:'share gap'},h('p',{},'Code de la partie'),h('div',{class:'code'},S.code),qr,link('Partager le lien',async()=>{try{if(navigator.share)await navigator.share({title:'Soirée Jeux',url:url()});else{await navigator.clipboard.writeText(url());sheet('Lien copié','Envoie-le à tes amis.')}}catch{}})))}}
   body.push(h('h2',{},S.players.length?plural(S.players.length,'joueur'):'Joueurs'));
-  const rows=S.players.map(p=>row(p.name,{icon:'user',sub:S.mode==='multi'?(p.id===0?(g==='l'&&mj()?'Hôte et narrateur, ne joue pas':'Hôte'):p.on?null:'Déconnecté'):null,right:h('span',{class:'fin'},g==='c'&&h('button',{class:'pill e'+p.eq,'aria-label':p.name+' : '+EQ[p.eq]+', changer d’équipe',onclick:()=>{p.eq=p.eq==='b'?'r':'b';persist();re()}},EQ[p.eq]),!(S.mode==='multi'&&p.id===0)&&h('button',{class:'x','aria-label':'Retirer '+p.name,onclick:()=>{if(S.mode==='multi')return kick(p.id);S.players=S.players.filter(x=>x!==p);saveNames();re()}},icon('x')))}));
+  const changeAv=p=>choisirAvatar(S.mode==='multi'&&p.id===0?'Ton avatar':'L’avatar de '+p.name,p.name,S.players.map(p=>[p.name,p.av,p.bot]),k=>{p.av=k;if(S.mode==='solo')save('avs',{...load('avs',{}),[p.name]:k});else if(p.id===0)save('av',k);persist();lobby();re()});
+  const rows=S.players.map(p=>row(p.name,{icon:'user',avatar:!p.bot&&(()=>changeAv(p)),sub:p.bot?'Robot':S.mode==='multi'?(p.id===0?(g==='l'&&mj()?'Hôte et narrateur, ne joue pas':'Hôte'):p.on?null:'Déconnecté'):null,right:h('span',{class:'fin'},g==='c'&&h('button',{class:'pill e'+p.eq,'aria-label':p.name+' : '+EQ[p.eq]+', changer d’équipe',onclick:()=>{p.eq=p.eq==='b'?'r':'b';persist();re()}},EQ[p.eq]),!(S.mode==='multi'&&p.id===0)&&h('button',{class:'x','aria-label':'Retirer '+p.name,onclick:()=>{if(S.mode==='multi'&&!p.bot)return kick(p.id);S.players=S.players.filter(x=>x!==p);if(S.mode==='solo')saveNames();persist();lobby();re()}},icon('x')))}));
   if(S.mode==='solo'){const i=h('input',{type:'text',maxlength:16,placeholder:'Ajouter un joueur','aria-label':'Ajouter un joueur',autocomplete:'off',enterkeyhint:'done'});
     const add=()=>{const v=i.value.trim();if(!v)return i.focus();if(S.players.some(p=>p.name.toLowerCase()===v.toLowerCase())){i.select();return}
       S.players.push({id:Math.max(-1,...S.players.map(p=>p.id))+1,name:v});saveNames();re();document.querySelector('.row input').focus({preventScroll:true})};
     i.onkeydown=e=>{if(e.key==='Enter')add()};rows.push(h('div',{class:'row'},icon('plus'),i,h('button',{class:'link',onclick:add},'Ajouter')))}
-  body.push(list(...rows));
+  if('pdk'.includes(g)&&room&&S.players.length&&S.players.length<JEUX[g].max)rows.push(row('Ajouter un robot',{icon:'robot',sub:'Il joue tout seul, à sa place dans le tour',right:icon('plus'),onclick:()=>{const nm=NOMS_ROBOTS.find(n=>!S.players.some(p=>p.name===n))||'Robot '+S.players.length;S.players.push({id:S.mode==='multi'?S.next++:Math.max(-1,...S.players.map(p=>p.id))+1,name:nm,bot:true,on:true});persist();lobby();re()}}));
+  body.push(list(...rows),h('p',{class:'small'},S.players.length?'Touche un avatar pour en changer.':''));
+  if(S.players.some(p=>p.bot))body.push(h('h2',{},'Niveau des robots'),seg([['facile','Facile'],['normal','Normal']],c.niv||'normal',v=>set('niv',v)));
   const n=nb(g),cap=Math.max(1,Math.ceil(n/2)-1);
   const manches=()=>list(stepper('Manches',c.manches,1,10,v=>set('manches',v),{icon:'reprise'}));
   if(g==='p')body.push(h('h2',{},'Version'),list(...Object.entries(VERSIONS).map(([k,[n,t]])=>row(n,{sub:t,right:h('span',{class:'dot'},icon('check')),attr:{'aria-pressed':String(c.variante===k)},onclick:()=>set('variante',k)}))),
       h('h2',{},'Partie'),list(stepper('Manches',c.manches,1,10,v=>set('manches',v),{icon:'reprise'}),c.variante==='classique'&&toggle('Cumuler les +2 et +4',c.cumul,v=>set('cumul',v),{icon:'couches',sub:'Réponds à un +2 par un autre pour l’envoyer au suivant'})));
   else if(g==='k'){const t=(k,n,i,sub)=>!SANS[modeK(c)]?.includes(k)&&toggle(n,c[k],v=>set(k,v),{icon:i,sub});
-    body.push(h('h2',{},'Points pour gagner'),seg(BUTS[c.ext==='marchands'?c.scen:c.ext].map(p=>[p,String(p)]),butK(c),v=>set('objectifs',{...c.objectifs,[c.ext==='marchands'?c.scen:c.ext]:v})),h('p',{class:'small'},'Choisis moins de points pour une partie plus courte.'+(n>4?' À '+n+' joueurs, l’île est plus grande.':'')),
+    body.push(h('h2',{},'Apprendre'),list(t('guide','Partie guidée','guide','Un perroquet explique chaque étape et montre les bons emplacements')),h('h2',{},'Points pour gagner'),seg(BUTS[c.ext==='marchands'?c.scen:c.ext].map(p=>[p,String(p)]),butK(c),v=>set('objectifs',{...c.objectifs,[c.ext==='marchands'?c.scen:c.ext]:v})),h('p',{class:'small'},'Choisis moins de points pour une partie plus courte.'+(n>4?' À '+n+' joueurs, l’île est plus grande.':'')),
       h('h2',{},'Extension'),list(...Object.entries(EXTN).map(([k,[n,d]])=>row(n,{sub:d,right:h('span',{class:'dot'},icon('check')),attr:{'aria-pressed':String(c.ext===k)},onclick:()=>set('ext',k)}))),
       ...(c.ext==='marchands'?[h('h2',{},'Scénario'),list(...Object.entries(SCEN).map(([k,[n,d]])=>row(n,{sub:d,right:h('span',{class:'dot'},icon('check')),attr:{'aria-pressed':String(c.scen===k)},onclick:()=>set('scen',k)})))]:[]),
       h('h2',{},'Personnages'),seg([['non','Sans'],['hasard','Au hasard'],['choix','Au choix']],c.persos,v=>set('persos',v)),h('p',{class:'small'},c.persos==='non'?'Personne n’a de pouvoir.':c.persos==='hasard'?'Un pouvoir tiré au sort pour chaque joueur.':'Chacun choisit son pouvoir, le dernier à jouer en premier.'),
@@ -119,7 +123,7 @@ function setup(keep){S.view='setup';ambiance(S.game,S.players.map(p=>p.name));co
   if(S.mode==='multi')body.push(h('div',{class:'gap'},btn('Fermer la partie',()=>{closeRoom();setup()},'red')));
   const pb=problem(g),go=btn('Commencer',()=>launch(g));go.disabled=!!pb||(S.mode==='multi'&&!S.code);
   screen({title:JEUX[g].nom,hero:g,body,keep,left:back(home),right:h('button',{class:'nav',onclick:()=>rules(g)},'Règles'),foot:[pb&&h('p',{style:'text-align:center;font-size:15px'},pb),go]})}
-const saveNames=()=>save('names',S.players.map(p=>p.name));
+const saveNames=()=>save('names',S.players.filter(p=>!p.bot).map(p=>p.name));
 function mesPaires(cle,titre,ex,max){const t=h('textarea',{class:'field','aria-label':titre,placeholder:ex});t.value=load(cle,[]).map(p=>p.join(' / ')).join('\n');
   sheet(titre,['Une paire par ligne, séparée par une barre oblique.',t],[['Enregistrer',()=>{save(cle,t.value.split('\n').map(l=>l.split('/').map(s=>s.trim().slice(0,max))).filter(p=>p.length===2&&p[0]&&p[1]&&plain(p[0])!==plain(p[1])));setup(true)}],['Annuler',null,'alt']])}
 function mesCats(){const t=h('textarea',{class:'field','aria-label':'Mes catégories',placeholder:'Personnage de dessin animé\nMot anglais'});const av=load('cats',[]);t.value=av.join('\n');
