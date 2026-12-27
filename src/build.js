@@ -7,4 +7,4 @@ fs.writeFileSync(O+'/jeux.js',min('(()=>{'+js.map(R).join('\n')+'})()','js'));
 fs.writeFileSync(O+'/qrcode.js',min(R('qrcode.js'),'js'));
 fs.writeFileSync(O+'/sw.js',min(R('sw.js').replace(/jeux-v[^']*/,'jeux-v'+V),'js'));
 let h=html.replace(/<script src="[^"]+"><\/script>/g,'').replace('<link rel="stylesheet" href="style.css">',()=>'<style>'+min(R('style.css'),'css').trim()+'</style><script defer src="jeux.js?v='+V+'"></script>').replace(/\n\s*/g,'');
-fs.writeFileSync(O+'/index.html',h);for(const f of['peerjs.min.js','manifest.json','icon.png'])fs.copyFileSync(D+'/'+f,O+'/'+f);
+fs.writeFileSync(O+'/index.html',h);for(const f of['peerjs.min.js','manifest.json','icon.png','noms.json'])fs.copyFileSync(D+'/'+f,O+'/'+f);

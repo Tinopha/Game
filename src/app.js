@@ -1,5 +1,5 @@
 /* ---------- Outils ---------- */
-const BUILD='19';
+const BUILD='20';
 /* Bibliothèques chargées seulement pour jouer à plusieurs téléphones */
 const libs={},lib=(f,g)=>window[g]?Promise.resolve():libs[f]??=new Promise((ok,ko)=>{const s=document.createElement('script');s.src=f;s.onload=ok;s.onerror=()=>{delete libs[f];s.remove();ko()};document.head.append(s)});
 const avecPeer=(f,quoi)=>lib('peerjs.min.js','Peer').then(f,()=>sheet('Pas de connexion','Internet est nécessaire pour '+quoi+'.'));
@@ -79,7 +79,7 @@ const stepperBox=(label,get,set,min,max,pas=1)=>{const b=h('b',{},String(get()))
 /* ---------- Dessin d'une vue (identique chez l'hôte et les invités) ---------- */
 function draw(v,answer,o={}){
   ambiance(v.ile?null:v.jeu||G?.game||S.game,v.noms||S.players.map(p=>[p.name,p.av,p.bot]));
-  if(v.table)return drawTable(v,answer,o);if(v.plateaux)return drawDouze(v,answer,o);if(v.ile)return drawIle(v,answer,o);
+  if(v.table)return drawTable(v,answer,o);if(v.plateaux)return drawDouze(v,answer,o);if(v.ile)return drawIle(v,answer,o);if(v.chrono&&answer)return drawChrono(v,answer,o);
   const body=[],foot=[];let done=false;
   const go=x=>{if(done||!answer)return;done=true;answer(x)};let auto=null;hurry=null;
   if(v.left!=null){let end=Date.now()+v.left,tot=v.timer*1000,t=h('div',{class:'time'+(v.timer?' anneau':''),role:'timer'});
@@ -166,6 +166,7 @@ function valid(v,x){
   if(v.ile&&v.choix)return x===null?!!v.non:x&&typeof x==='object'?!!v.contre&&offreOk(x.r,x.d,v.main):v.choix.some(c=>c.v===x);if(v.ile)return validIle(v,x);
   if(v.cartes){if(!x||typeof x!=='object')return false;if(x.p)return!!v.passe;const c=v.main.find(c=>c.k===x.k);return!!c&&c.ok&&(!c.coul||v.couleurs.includes(x.coul))&&(!c.cib||v.cibles.some(j=>j.v===x.cible))}
   if(v.place){const c=x&&v.plateaux[0].cartes[x.i];return!!c&&Number.isInteger(x.i)&&(x.m==='e'||x.m==='r'&&v.place.libre&&c.v==null)}
+  if(v.chrono)return chronoOk(v.chrono,x);
   if(v.tetes?.mode)return tetesOk(v.tetes,x);
   if(v.form)return Array.isArray(x)&&x.length===v.form.length&&x.every(s=>typeof s==='string'&&s.length<=40);
   if(v.check)return Array.isArray(x)&&new Set(x).size===x.length&&x.every(i=>v.check.options.some(o=>o.v===i));
@@ -210,7 +211,7 @@ function ecrit(){clearTimeout(attente);attente=0;if(S.replay.length)return;
     jeu:G&&{g:G.game,cfg:S.cfg,seed:S.seed,ids:S.ids,log:S.log,pair:S.pair,scored:S.scored,part:c&&!c.done?{ans:c.ans,end:c.end}:null}})}
 const saved=()=>{if(attente)ecrit();const p=load('partie');return p&&p.version===VERSION&&JEUX[p.game]&&(!p.jeu||JEUX[p.jeu.g]&&(p.jeu.g!=='t'||p.jeu.cfg.oral))&&Date.now()-p.at<864e5?p:null};
 function begin(g,cfg,o){S.cur=null;S.cfg=cfg;S.seed=o.seed;S.ids=o.ids;S.log=[];S.replay=[...o.log];S.part=o.part||null;S.pair=o.pair||null;S.scored=!!o.scored;R=seeded(S.seed);
-  return{u:undercover,l:loupgarou,b:petitbac,c:motscodes,p:plusquune,d:douze,k:ile,t:tetes}[g](cfg)}
+  return{u:undercover,l:loupgarou,b:petitbac,c:motscodes,p:plusquune,d:douze,k:ile,t:tetes,m:topchrono}[g](cfg)}
 function resume(){const p=saved();if(!p)return home();
   if(p.mode==='multi'&&!window.Peer)return avecPeer(resume,'reprendre cette partie');
   S.mode=p.mode;save('mode',p.mode);S.game=p.game;S.players=p.players.map(x=>({...x,on:x.id===0||!!x.bot}));S.next=p.next;S.conns={};S.code=p.code;S.view='setup';
