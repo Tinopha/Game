@@ -1,5 +1,5 @@
 /* ---------- Outils ---------- */
-const BUILD='17';
+const BUILD='18';
 /* Bibliothèques chargées seulement pour jouer à plusieurs téléphones */
 const libs={},lib=(f,g)=>window[g]?Promise.resolve():libs[f]??=new Promise((ok,ko)=>{const s=document.createElement('script');s.src=f;s.onload=ok;s.onerror=()=>{delete libs[f];s.remove();ko()};document.head.append(s)});
 const avecPeer=(f,quoi)=>lib('peerjs.min.js','Peer').then(f,()=>sheet('Pas de connexion','Internet est nécessaire pour '+quoi+'.'));
@@ -91,7 +91,7 @@ function draw(v,answer,o={}){
   if(v.list)body.push(h('div',{class:'gap'},list(...v.list.map((r,i)=>row(r.label,{...r,n:v.numbered&&i+1})))));
   let ready=[];
   if(v.secret){body.push(secretCard(v.secret,()=>ready.forEach(b=>b.disabled=false)))}
-  const tt=v.tetes&&grilleTetes(v.tetes,answer&&go,foot);if(tt&&!v.pick)body.push(...tt);
+  if(v.tetes)body.push(...grilleTetes(v.tetes,answer&&go,foot));
   if(v.pick){const n=v.pick.n||1;let sel=[];
     const ok=btn(v.pick.confirm||'Valider',()=>go(n===1?sel[0]:sel));ok.disabled=true;
     const rows=v.pick.options.map(p=>{const r=row(p.label,{sub:p.sub,icon:p.icon,right:h('span',{class:'dot'},icon('check')),attr:{'aria-pressed':'false'},onclick:()=>{
@@ -99,7 +99,6 @@ function draw(v,answer,o={}){
       rows.forEach((e,i)=>e.setAttribute('aria-pressed',sel.includes(v.pick.options[i].v)));ok.disabled=sel.length!==n}});return r});
     if(rows.length){body.push(h('div',{class:'gap'},list(...rows)));foot.push(ok)}
     if(v.pick.none)foot.push(btn(v.pick.none,()=>go(null),'alt'))}
-  if(tt&&v.pick)body.push(...tt);
   if(v.input){const i=h('input',{class:'field',type:'text',maxlength:v.input.max||40,placeholder:v.input.placeholder,'aria-label':v.input.placeholder,autocomplete:'off'});
     const send=()=>i.value.trim()&&go(i.value.trim());i.onkeydown=e=>{if(e.key==='Enter')send()};body.push(i);foot.push(btn(v.input.confirm||'Valider',send))}
   if(v.form){if(DRAFT.key!==o.key)DRAFT={key:o.key,vals:v.form.map(()=>'')};const d=DRAFT.vals,ok=btn('Stop, j’ai fini !',()=>go([...d]));
@@ -154,7 +153,10 @@ function paquetVue(id){const c=S.cur;
   const left=c.ids.filter(i=>!(i in c.ans)).length;
   return{view:(typeof c.idle==='function'?c.idle(id):c.idle)||{icon:'check',title:'C’est noté',text:'En attente de '+plural(left,'joueur')+'.'},me}}
 function push(){if(S.mode==='multi')for(const p of S.players)if(p.id)send(p.id,packet(p.id));drawHost()}
-function send(id,m){const c=S.conns[id];if(c?.open)c.send(m)}
+function send(id,m){const c=S.conns[id];if(!c?.open)return;
+  /* Chaque photo part une seule fois par connexion, juste avant l'écran qui en a besoin */
+  for(const x of m.view?.tetes?.l||[])if(PHOTOS[x.k]&&!(c.vues??=new Set()).has(x.k)){c.vues.add(x.k);c.send({photo:x.k,d:PHOTOS[x.k]})}
+  c.send(m)}
 function drawHost(){const c=S.cur;if(!c)return;
   const o={left:h('button',{class:'nav',onclick:askQuit},'Quitter'),right:peek(),key:c.key};
   if(c.pub)return draw(timed(c.view),v=>settle(c,v),{...o,extend:c.end&&(()=>{c.end=Math.max(Date.now(),c.end)+60000;persist();push()})});
@@ -206,7 +208,7 @@ function ecrit(){clearTimeout(attente);attente=0;if(S.replay.length)return;
   if(!G&&(S.mode==='solo'||!S.code))return save('partie',null);
   const c=S.cur;save('partie',{version:VERSION,at:Date.now(),mode:S.mode,game:S.game,code:S.code,next:S.next,players:S.players.map(({id,name,token,eq,av,bot})=>({id,name,token,eq,av,bot})),
     jeu:G&&{g:G.game,cfg:S.cfg,seed:S.seed,ids:S.ids,log:S.log,pair:S.pair,scored:S.scored,part:c&&!c.done?{ans:c.ans,end:c.end}:null}})}
-const saved=()=>{if(attente)ecrit();const p=load('partie');return p&&p.version===VERSION&&JEUX[p.game]&&(!p.jeu||JEUX[p.jeu.g])&&Date.now()-p.at<864e5?p:null};
+const saved=()=>{if(attente)ecrit();const p=load('partie');return p&&p.version===VERSION&&JEUX[p.game]&&(!p.jeu||JEUX[p.jeu.g]&&(p.jeu.g!=='t'||p.jeu.cfg.oral))&&Date.now()-p.at<864e5?p:null};
 function begin(g,cfg,o){S.cur=null;S.cfg=cfg;S.seed=o.seed;S.ids=o.ids;S.log=[];S.replay=[...o.log];S.part=o.part||null;S.pair=o.pair||null;S.scored=!!o.scored;R=seeded(S.seed);
   return{u:undercover,l:loupgarou,b:petitbac,c:motscodes,p:plusquune,d:douze,k:ile,t:tetes}[g](cfg)}
 function resume(){const p=saved();if(!p)return home();
@@ -272,7 +274,7 @@ function rejoindre(name,code){save('me',name);save('invite',{code,name,at:Date.n
     peer.on('open',mine(()=>{const c=peer.connect(PREFIX+code,{reliable:true});
       c.on('open',mine(()=>{clearTimeout(to);g.ok=true;g.tries=0;g.vu=Date.now();c.send({join:name,token,v:BUILD,av:load('av')});awake()}));
       c.on('close',mine(again));
-      c.on('data',mine(m=>{g.vu=Date.now();if(m.ping)return;if(m.hurry){if(DRAFT.key===m.key)hurry?.(m.hurry);return}g.w8=0;if(m.kick){leave();return sheet('Partie quittée','L’hôte t’a retiré de la partie.')}
+      c.on('data',mine(m=>{g.vu=Date.now();if(m.ping)return;if(m.photo){if(typeof m.photo==='string'&&/^p[a-z0-9]{1,9}$/.test(m.photo)&&estPhoto(m.d))PHOTOS[m.photo]=m.d;return}if(m.hurry){if(DRAFT.key===m.key)hurry?.(m.hurry);return}g.w8=0;if(m.kick){leave();return sheet('Partie quittée','L’hôte t’a retiré de la partie.')}
         if(m.maj){leave();return sheet('Versions différentes','Toi et l’hôte n’avez pas la même version de l’appli. Rechargez-la sur les deux téléphones.',[['Recharger',()=>recharge()],['Plus tard',null,'alt']])}
         if(m.act)document.querySelectorAll('dialog').forEach(d=>d.close());
         const keep=last===m.view.title&&!m.act;last=m.view.title;
