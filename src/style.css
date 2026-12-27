@@ -200,3 +200,8 @@ svg.ombrage{position:absolute;fill:currentColor;color:currentColor}.carte>svg.om
 @media(max-width:350px){.marque{gap:8px}.marque>div{padding:0 10px 0 2px;gap:4px;font-size:15px;height:50px}.marque .vig{width:36px;height:42px}.marque b{font-size:23px}.heros h1{font-size:26px}}
 @media(max-height:620px){.time.anneau{width:138px;height:138px;font-size:40px;margin-top:10px}main.center .vig.grand{margin-bottom:12px;width:96px;height:96px;border-radius:29px}.eventail .coin svg.mini{display:none}.heros{height:120px;padding:16px 18px}.dosse{height:156px;width:120px}.dosse span{width:62px;height:62px;font-size:36px}.secret{min-height:240px;padding:18px 16px}}
 .tile svg.art{overflow:visible}
+.tile .facon{font-weight:600;opacity:1}.heros .facon{display:block;font-size:16px;margin-top:4px}.heros.k svg.art{width:100%}.heros.k{background:#2f8fbd}
+body[data-jeu=k]{--bg:#def0f8;--fill:#c5e0ed;--ink2:#46616f;--line:#c2dae6;--blue:#0b6aa8;--link:#0a5f97;--bar:rgba(222,240,248,.8);--v1:#a9d9ea;--v2:#7fc4de;--v3:#56aaCE;--v4:#3a90ba}
+@media(prefers-color-scheme:dark){body[data-jeu=k]{--bg:#0b2233;--card:#173a52;--fill:#20506e;--ink2:#a6c7d9;--line:#28597a;--blue:#1c84c6;--link:#7cc6f2;--bar:rgba(11,34,51,.8);--v1:#12405a;--v2:#15506f;--v3:#114560;--v4:#0d374e}}
+.v-ecume{fill:#fff;opacity:.55}.k-sapin{fill:#2f6b3c}.k-logis .v-mur{fill:#f6e6c8}.k-logis .v-toit{fill:#c94f3a}.k-logis .v-fen{fill:#5d7f9f}
+@media(max-width:350px){.heros.k svg.art{width:86%}.tile .facon{font-size:13px;letter-spacing:-.01em}}

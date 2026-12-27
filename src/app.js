@@ -1,5 +1,5 @@
 /* ---------- Outils ---------- */
-const BUILD='14';
+const BUILD='15';
 /* Bibliothèques chargées seulement pour jouer à plusieurs téléphones */
 const libs={},lib=(f,g)=>window[g]?Promise.resolve():libs[f]??=new Promise((ok,ko)=>{const s=document.createElement('script');s.src=f;s.onload=ok;s.onerror=()=>{delete libs[f];s.remove();ko()};document.head.append(s)});
 const avecPeer=(f,quoi)=>lib('peerjs.min.js','Peer').then(f,()=>sheet('Pas de connexion','Internet est nécessaire pour '+quoi+'.'));
@@ -78,7 +78,7 @@ const stepperBox=(label,get,set,min,max,pas=1)=>{const b=h('b',{},String(get()))
 
 /* ---------- Dessin d'une vue (identique chez l'hôte et les invités) ---------- */
 function draw(v,answer,o={}){
-  ambiance(v.jeu||G?.game||S.game,v.noms||S.players.map(p=>p.name));
+  ambiance(v.ile?null:v.jeu||G?.game||S.game,v.noms||S.players.map(p=>p.name));
   if(v.table)return drawTable(v,answer,o);if(v.plateaux)return drawDouze(v,answer,o);if(v.ile)return drawIle(v,answer,o);
   const body=[],foot=[];let done=false;
   const go=x=>{if(done||!answer)return;done=true;answer(x)};let auto=null;hurry=null;
