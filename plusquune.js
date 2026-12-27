@@ -53,8 +53,8 @@ async function manchePQ(cfg){
     return{k,...carteVue(x,V),ok:jouable(c,k),coul:!x.c&&V!=='joker'&&x.t!=='roulette',cib:x.t==='w-cible'||x.t==='w-ech'||V==='pitie'&&x.t==='7'&&main[i].length>1,reste:main[i].length-r}})
     .sort((a,b)=>'rjvbptomz'.indexOf(a.c)-'rjvbptomz'.indexOf(b.c)||(a.l+a.nom).localeCompare(b.l+b.nom)||a.k-b.k);
   const nuit=()=>face===1;
-  const base=(i,jouable,o)=>({night:nuit(),title:o.title||'À toi de jouer',text:log.join(' '),table:table(i),main:vue(i,jouable),cartes:true,couleurs:FACES[face],cibles:cible().filter(j=>j!==i).map(j=>({v:j,label:N(j)+' ('+main[j].length+')'})),passe:o.passe||null});
-  const attente=i=>j=>({night:nuit(),title:'Au tour de '+N(i),text:log.join(' '),table:table(i),main:G.ids.includes(j)&&dans.has(j)?vue(j,()=>false):null});
+  const base=(i,jouable,o)=>({night:nuit(),title:o.title||'À toi de jouer',text:log.join(' '),regles:V,table:table(i),main:vue(i,jouable),cartes:true,couleurs:FACES[face],cibles:cible().filter(j=>j!==i).map(j=>({v:j,label:N(j)+' ('+main[j].length+')'})),passe:o.passe||null});
+  const attente=i=>j=>({night:nuit(),title:'Au tour de '+N(i),text:log.join(' '),regles:V,table:table(i),main:G.ids.includes(j)&&dans.has(j)?vue(j,()=>false):null});
   const fin=g=>{let gain=0;for(const j of G.ids)if(j!==g)for(const c of main[j]){const x=f(c);gain+=chiffre(x)?+x.t:V==='pitie'?(x.c?20:50):V==='joker'?(x.t==='joker'?20:50):V==='classique'&&!x.c?50:POINTS[x.t]||20}
     if(V==='pitie')gain+=250*(ordre.length-dans.size);return{gagnant:g,gain,main:Object.fromEntries(G.ids.map(j=>[j,dans.has(j)?main[j].length:null]))}};
 
@@ -78,7 +78,7 @@ async function manchePQ(cfg){
         const n=tire(i,1);note(N(i)+' pioche.');
         const k=main[i].length-1,joue=n&&ok(i,main[i][k]);let y=null;
         if(joue)y=await tour(i,base(i,(c,q)=>q===k,{passe:'Garder la carte',title:'Tu peux la jouer'}),attente(i));
-        else if(n&&S.mode==='solo')await show({night:nuit(),title:'Carte piochée',text:'Tu ne peux pas la jouer.',main:[{...carteVue(f(main[i][k]),V)}],actions:[{v:1,label:'Finir mon tour'}]});
+        else if(n&&S.mode==='solo')await show({night:nuit(),title:'Carte piochée',text:'Tu ne peux pas la jouer.',regles:V,table:table(i),main:[{...carteVue(f(main[i][k]),V)}],actions:[{v:1,label:'Finir mon tour'}]});
         x=y&&!y.p?y:null}
       else{x=null;note(N(i)+' passe.')}
       if(!x){i=suivant(i);continue}}
@@ -105,7 +105,7 @@ async function manchePQ(cfg){
     else if(V==='pitie'&&t.t==='0'){if(!vide){const a=[...dans],n=Object.fromEntries(a.map(j=>[suivant(j),main[j]]));for(const j of a)main[j]=n[j];note('Tout le monde passe son jeu au suivant.')}}
     else if(t.t==='flip'){face=1-face;def.reverse();pioche.reverse();coul=sommet().c;note(face?'Le jeu passe du côté sombre.':'Le jeu revient du côté clair.');if(def.length===1&&pioche.length)coul=sommet().c}
     else if(t.t==='jcoul'||t.t==='roulette'){const s=suivant(i);
-      if(t.t==='roulette'){const r=vide?null:await tour(s,{title:'Choisis une couleur',text:N(i)+' joue la Roulette. Tu piocheras jusqu’à trouver cette couleur.',table:table(s),main:vue(s,()=>false),pick:{options:FACES[0].map(q=>({v:q,label:TEINTE[q]})),confirm:'Piocher'}},attente(s),log.join(' '));coul=r||rnd(FACES[0])}
+      if(t.t==='roulette'){const r=vide?null:await tour(s,{title:'Choisis une couleur',text:N(i)+' joue la Roulette. Tu piocheras jusqu’à trouver cette couleur.',regles:V,table:table(s),main:vue(s,()=>false),pick:{options:FACES[0].map(q=>({v:q,label:TEINTE[q]})),confirm:'Piocher'}},attente(s),log.join(' '));coul=r||rnd(FACES[0])}
       let n=0;while(dans.has(s)&&tire(s,1)){n++;if(dans.has(s)&&f(main[s].at(-1)).c===coul)break}
       note(N(s)+' pioche '+plural(n,'carte')+' et passe.');pas=2}
     if(vide&&dans.has(i))return fin(i);

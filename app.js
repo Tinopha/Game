@@ -19,16 +19,17 @@ const list=(...rows)=>h('div',{class:'list'},...rows.filter(Boolean));
 
 /* ---------- Écran ---------- */
 const $app=document.getElementById('app');let tick;
-function screen({title,sub,pill,icon:ic,body=[],foot=[],left,right,center,night,keep}){
+function screen({cls,kind=null,title,sub,pill,icon:ic,body=[],foot=[],left,right,center,night,keep}){
   clearInterval(tick);const y=scrollY;
   document.body.classList.toggle('night',!!night);
   document.querySelector('meta[name=theme-color]').content=getComputedStyle(document.body).getPropertyValue('--bg').trim();
   const t=title&&h('h1',{tabindex:-1},title);
   $app.className=keep?'':'in';if(!keep){$app.className='';void $app.offsetWidth;$app.className='in'}
+  UI.kind=kind;$app.classList.toggle('plein',!!cls);
   $app.replaceChildren(h('nav',{},left||h('span'),right||h('span')),
-    h('main',{class:center?'center':''},ic&&h('div',{class:'badge'},icon(ic)),pill&&h('div',{class:'pill e'+pill},EQ[pill]),t,sub&&h('p',{},sub),...body),
+    h('main',{class:cls||(center?'center':'')},ic&&h('div',{class:'badge'},icon(ic)),pill&&h('div',{class:'pill e'+pill},EQ[pill]),t,sub&&h('p',{},sub),...body),
     ...(foot.filter(Boolean).length?[h('footer',{},...foot)]:[]));
-  if(keep)scrollTo(0,y);else{scrollTo(0,0);t&&t.focus({preventScroll:true})}}
+  if(keep)scrollTo(0,y);else{scrollTo(0,0);($app.querySelector('h1'))?.focus({preventScroll:true})}}
 function sheet(title,content,actions=[['Fermer',null,'alt']]){
   const d=h('dialog',{onclick:e=>{if(e.target===d)d.close()},onclose:()=>d.remove()});
   d.append(h('div',{class:'c'},h('h1',{tabindex:-1,autofocus:true},title),...[content].flat().filter(Boolean).map(c=>typeof c==='string'?h('p',{},c):c),h('div',{class:'gap'},...actions.map(([l,f,c])=>btn(l,()=>{if(f?.()!==false)d.close()},c)))));
@@ -57,10 +58,6 @@ const opts=ids=>ids.map(i=>({v:i,label:N(i)}));
 function grid(cases,tap){return h('div',{class:'grid'},...cases.map((c,i)=>h(tap&&!c.on?'button':'div',{class:'case '+(c.c?'k'+c.c:'')+(c.on?' on':''),'aria-pressed':tap&&!c.on?'false':null,onclick:tap&&!c.on?()=>tap(i):null},c.m)))}
 /* Cartes et tables de jeu */
 const carte=(c,tap,cls='')=>h(tap?'button':'div',{class:'carte c-'+c.c+' '+cls,'aria-pressed':tap?'false':null,'aria-label':[c.l,c.nom,TEINTE[c.c]].filter(Boolean).join(' '),onclick:tap},c.l?h('b',{class:c.l.length>2?'petit':''},c.l):icon(c.ic),c.nom&&h('small',{},c.nom));
-function tableCartes(t){return h('div',{class:'table'},
-  h('div',{class:'joueurs'},...t.joueurs.map((j,i)=>[i>0&&h('i',{'aria-hidden':'true'},t.sens>0?'›':'‹'),h('span',{class:(j.tour?'tour':'')+(j.hors?' hors':'')},j.nom,h('b',{},j.hors?'éliminé':String(j.n)))]).flat()),
-  h('div',{class:'centre'},h('div',{class:'carte dos'},h('b',{},String(t.pioche)),h('small',{},'Pioche')),carte(t.tas),
-    (t.coul||t.dette>0)&&h('div',{class:'etat'},t.coul&&h('span',{class:'coul c-'+t.coul},TEINTE[t.coul]),t.dette>0&&h('span',{class:'dette'},'+'+t.dette))))}
 const ton=v=>v==null?'cache':v<0?'n':v===0?'zero':v<5?'bas':v<9?'moyen':'haut';
 const plateau=(p,tap)=>h('div',{class:'plateau'+(p.tour?' tour':'')},h('div',{class:'nom'},h('span',{},p.nom),h('span',{},String(p.total))),
   h('div',{class:'douze'},...p.cartes.map((c,i)=>c?h(tap?'button':'div',{class:'num '+ton(c.v),'aria-pressed':tap?'false':null,'aria-label':c.v==null?'Carte cachée':String(c.v),onclick:tap?()=>tap(i):null},c.v==null?'':String(c.v).replace('-','−')):h('div',{class:'num vide'}))));
@@ -72,6 +69,7 @@ const stepperBox=(label,get,set,min,max,pas=1)=>{const b=h('b',{},String(get()))
 
 /* ---------- Dessin d'une vue (identique chez l'hôte et les invités) ---------- */
 function draw(v,answer,o={}){
+  if(v.table)return drawTable(v,answer,o);if(v.plateaux)return drawDouze(v,answer,o);
   const body=[],foot=[];let done=false;
   const go=x=>{if(done||!answer)return;done=true;answer(x)};let auto=null;hurry=null;
   if(v.left!=null){let end=Date.now()+v.left,t=h('div',{class:'time',role:'timer'});
@@ -105,25 +103,10 @@ function draw(v,answer,o={}){
   if(v.grille){let sel=null;const ok=v.choix&&btn('Révéler ce mot',()=>go(sel));if(ok)ok.disabled=true;
     const g=grid(v.grille,v.choix&&answer?i=>{sel=i;[...g.children].forEach((e,k)=>{if(e.tagName==='BUTTON')e.setAttribute('aria-pressed',k===i)});ok.disabled=false;ok.textContent='Révéler '+v.grille[i].m}:null);
     if(v.indice)body.unshift(g);else body.push(g);if(ok&&answer){foot.push(ok);if(v.none)foot.push(btn(v.none,()=>go(null),'alt'))}}
-  if(v.table)body.push(tableCartes(v.table));
-  if(v.main){let sel=null,coul=null,cib=null,dit=false;const extra=h('div',{class:'extra'}),ok=v.cartes&&btn('Jouer',()=>{const x={k:sel.k};if(sel.coul)x.coul=coul;if(sel.cib)x.cible=cib;if(dit)x.dit=1;go(x)});
-    const maj=()=>{ok.disabled=!sel||sel.coul&&!coul||sel.cib&&cib==null;
-      extra.replaceChildren(...[sel?.coul&&h('div',{class:'choix'},...v.couleurs.map(c=>h('button',{class:'c-'+c,'aria-pressed':String(c===coul),onclick:()=>{coul=c;maj()}},TEINTE[c]))),
-        sel?.cib&&h('div',{class:'choix cibles'},...v.cibles.map(c=>h('button',{'aria-pressed':String(c.v===cib),onclick:()=>{cib=c.v;maj()}},c.label))),
-        sel?.reste===1&&h('div',{class:'list'},row('Annoncer « Plus qu’une ! »',{sub:'Sinon, tu pioches 2 cartes',right:h('span',{class:'sw'}),attr:{role:'switch','aria-checked':String(dit)},onclick:()=>{dit=!dit;maj()}}))].filter(Boolean))};
-    const els=v.main.map(c=>carte(c,v.cartes&&c.ok&&answer?()=>{sel=c;dit=false;els.forEach((e,i)=>e.tagName==='BUTTON'&&e.setAttribute('aria-pressed',v.main[i]===c));maj()}:null,v.cartes&&!c.ok?'non':''));
-    body.push(h('div',{class:'main'},...els));if(ok&&answer){maj();foot.push(extra);if(v.main.some(c=>c.ok))foot.push(ok);if(v.passe)foot.push(btn(v.passe,()=>go({p:1}),'alt'))}}
-  if(v.plateaux){let sel=null,m='e';const moi=v.plateaux[0],ok=v.place&&btn('Remplacer',()=>go({i:sel,m}));
-    if(v.tas!=null||v.tenue!=null)body.push(h('div',{class:'centre'},v.tenue!=null&&h('div',{class:'legende'},h('div',{class:'num grand '+ton(v.tenue)},String(v.tenue).replace('-','−')),'En main'),v.tas!=null&&h('div',{class:'legende'},h('div',{class:'num grand '+ton(v.tas)},String(v.tas).replace('-','−')),'Défausse')));
-    let g;const etat=()=>{const c=moi.cartes[sel];ok.disabled=sel==null||m==='r'&&c.v!=null;ok.textContent=m==='e'?'Remplacer':'Défausser et retourner';if(modes)[...modes.children].forEach((b,i)=>b.setAttribute('aria-pressed',(i?'r':'e')===m));
-      [...g.querySelectorAll('.num')].forEach((e,i)=>{if(e.tagName==='BUTTON'){e.setAttribute('aria-pressed',i===sel);e.classList.toggle('non',m==='r'&&moi.cartes[i].v!=null)}})};
-    const modes=v.place?.libre&&answer&&h('div',{class:'seg gap'},...[['e','Remplacer'],['r','Retourner une carte']].map(([k,l])=>h('button',{onclick:()=>{m=k;etat()}},l)));
-    if(modes)body.push(modes);g=plateau(moi,v.place&&answer?i=>{sel=i;etat()}:null);body.push(g,h('div',{class:'autres'},...v.plateaux.slice(1).map(p=>plateau(p))));
-    if(ok&&answer){etat();foot.push(ok)}}
   for(const a of v.actions||[]){const b=btn(a.label,()=>go(a.v),a.cls||'');if(v.secret){b.disabled=true;ready.push(b)}foot.push(b)}
   if(v.note)body.push(h('p',{class:'small'},v.note));
   if(o.skip)foot.push(btn('Continuer sans attendre',o.skip,'alt'));
-  screen({title:v.title,sub:v.text,pill:v.pill,icon:v.icon,body,foot,left:o.left,right:o.right,night:v.night,keep:o.keep,center:!v.list&&!v.pick&&!v.secret&&!v.input&&!v.dire&&!v.form&&!v.check&&!v.points&&!v.grille&&!v.table&&!v.main&&!v.plateaux})}
+  screen({title:v.title,sub:v.text,pill:v.pill,icon:v.icon,body,foot,left:o.left,right:o.right,night:v.night,keep:o.keep,center:!v.list&&!v.pick&&!v.secret&&!v.input&&!v.dire&&!v.form&&!v.check&&!v.points&&!v.grille})}
 
 /* ---------- Moteur : show() = écran commun, ask() = réponses privées ---------- */
 function settle(c,v){if(S.cur!==c||c.done)return;c.done=true;S.log.push(v??null);persist();c.res(v)}
@@ -266,7 +249,7 @@ function join(name,code){if(!window.Peer)return sheet('Pas de connexion','Intern
         document.querySelectorAll('dialog').forEach(d=>d.close());
         const keep=last===m.view.title&&!m.act;last=m.view.title;
         const right=m.me&&h('button',{class:'nav',onclick:()=>sheet(m.me.nav,secretCard(m.me))},m.me.nav);
-        draw(m.view,m.act?v=>{screen({center:true,icon:'check',title:'C’est noté',left:quit,right,night:m.view.night});c.send({v,key:m.key})}:null,{left:quit,right,keep,key:m.key})}))}))}
+        draw(m.view,m.act?v=>{if(!m.view.table&&!m.view.plateaux)screen({center:true,icon:'check',title:'C’est noté',left:quit,right,night:m.view.night});c.send({v,key:m.key})}:null,{left:quit,right,keep,key:m.key})}))}))}
   g.w=setInterval(()=>{if(guest===g&&g.vu&&!g.t&&Date.now()-g.vu>10000){g.vu=0;again()}},2000);
   go()}
 let lock;async function awake(){try{lock=await navigator.wakeLock?.request('screen')}catch{}}

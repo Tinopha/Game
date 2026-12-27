@@ -24,7 +24,7 @@ async function mancheDouze(premier,m){
     const a=await un({title:titre,text:dernier+log.join(' '),plateaux:plateaux(i,i),tas:def.at(-1),actions:[{v:'p',label:'Piocher une carte'},{v:'d',label:'Prendre le '+moins(def.at(-1)),cls:'alt'}]});
     if(!pioche.length){const t=def.pop();pioche=shuffle(def.splice(0));def.push(t)}
     const pris=a==='d',carte=pris?def.pop():pioche.pop();
-    let b=await un({title:'Tu as '+(pris?'pris':'pioché')+' un '+moins(carte),text:pris?'Choisis la carte à remplacer.':'Remplace une carte, ou défausse-le et retourne une carte cachée.',plateaux:plateaux(i,i),tenue:carte,tas:def.at(-1)??null,place:{libre:!pris}});
+    let b=await un({title:'Tu as '+(pris?'pris':'pioché')+' un '+moins(carte),text:dernier+log.join(' '),plateaux:plateaux(i,i),tenue:carte,tas:def.at(-1)??null,place:{libre:!pris}});
     if(!b){const k=jeu[i].findIndex(c=>c&&!c.on);b={i:k,m:pris?'e':'r'}}
     const c=jeu[i][b.i];
     if(b.m==='r'){def.push(carte);c.on=true;note(N(i)+' défausse '+moins(carte)+' et découvre un '+moins(c.v)+'.')}
