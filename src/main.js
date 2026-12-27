@@ -9,12 +9,10 @@ const equipe=t=>S.players.filter(p=>p.eq===t);
 /* Équipes possibles pour le jeu en cours ; un joueur sans équipe rejoint la moins nombreuse */
 const eqJeu=()=>EQ_T.slice(0,S.game==='m'?CFG.m.nb:2);
 function equipes(){const l=eqJeu();for(const p of S.players)if(!l.includes(p.eq))p.eq=null;for(const p of S.players)if(!p.eq)p.eq=l.reduce((a,b)=>equipe(b).length<equipe(a).length?b:a)}
-/* ---------- Noms des jeux : ceux de noms.json (pour tout le monde), puis ceux choisis sur ce téléphone ---------- */
+/* ---------- Noms des jeux : ceux de noms.json, à la racine du dépôt ---------- */
 const D_NOMS=Object.fromEntries(Object.entries(JEUX).map(([g,j])=>[g,j.nom])),nomSur=x=>typeof x==='string'?x.trim().slice(0,28):'';
-function nommer(){const site=load('noms-site',{}),moi=load('noms',{});for(const g in JEUX){const n=D_NOMS[g];JEUX[g].nom=nomSur(moi[g])||nomSur(site[n])||n}}
+function nommer(){const site=load('noms-site',{});for(const g in JEUX){const n=D_NOMS[g];JEUX[g].nom=nomSur(site[n])||n}}
 nommer();fetch('noms.json?x='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.json():null).then(n=>{if(!n||typeof n!=='object'||JSON.stringify(n)===JSON.stringify(load('noms-site',{})))return;save('noms-site',n);nommer();if(S.view==='home'&&!document.querySelector('dialog'))home()}).catch(()=>{});
-function renommer(){const moi=load('noms',{}),site=load('noms-site',{}),ch=Object.keys(JEUX).map(g=>{const n=D_NOMS[g],i=h('input',{type:'text',maxlength:28,value:moi[g]||'',placeholder:nomSur(site[n])||n,'aria-label':'Nom de '+n,autocomplete:'off'});return[g,i,h('label',{class:'row champ'},h('span',{class:'t'},h('small',{},n),i))]});
-  sheet('Noms des jeux',['Écris le nom que tu veux. Laisse vide pour garder celui d’origine. Ces noms ne changent que sur ce téléphone.',h('div',{class:'gap'},list(...ch.map(x=>x[2])))],[['Enregistrer',()=>{save('noms',Object.fromEntries(ch.map(([g,i])=>[g,nomSur(i.value)]).filter(x=>x[1])));nommer();home()}],['Annuler',null,'alt']])}
 const mj=()=>CFG.l.narrateur==='joueur';
 const nb=g=>S.players.length-(g==='l'&&S.mode==='multi'&&mj()?1:0);/* l'hôte narrateur ne joue pas */
 function auto(){let n=nb('u');
@@ -51,7 +49,7 @@ function askResume(){const p=saved(),i=load('invite');
   else if(i&&Date.now()-i.at<216e5)sheet('Partie en cours','Tu jouais dans la partie '+i.code+'.',[['Revenir dans la partie',()=>join(i.name,i.code)],['Quitter la partie',abandon,'red']])}
 function home(){S.view='home';ambiance(null);if(nouveau&&libre())return location.reload();const p=saved(),i=load('invite');
   screen({title:'Soirée Jeux',body:[h('div',{class:'bento'},tile('u','Dès 3 joueurs'),tile('l','Dès 5 joueurs'),tile('b','Dès 2 joueurs'),tile('c','Dès 4 joueurs'),tile('p','2 à 10 joueurs'),tile('d','2 à 8 joueurs'),tile('m','Dès 4 joueurs'),tile('t','2 à 12 joueurs'),tile('k','2 à 6 joueurs')),
-    list((S.peer||p||i&&Date.now()-i.at<216e5)&&row('Reprendre la partie',{icon:'reprise',sub:p?(p.jeu?JEUX[p.jeu.g].nom:'Salon '+p.code):i?'Partie '+i.code:null,right:icon('droite'),onclick:()=>S.peer?setup():askResume()}),row('Rejoindre une partie',{icon:'tels',sub:S.code?null:'Avec le code de l’hôte',right:icon('droite'),onclick:()=>joinScreen()}),row('Scores',{icon:'trophee',right:icon('droite'),onclick:scores}),row('Noms des jeux',{icon:'crayon',right:icon('droite'),onclick:renommer}))]})}
+    list((S.peer||p||i&&Date.now()-i.at<216e5)&&row('Reprendre la partie',{icon:'reprise',sub:p?(p.jeu?JEUX[p.jeu.g].nom:'Salon '+p.code):i?'Partie '+i.code:null,right:icon('droite'),onclick:()=>S.peer?setup():askResume()}),row('Rejoindre une partie',{icon:'tels',sub:S.code?null:'Avec le code de l’hôte',right:icon('droite'),onclick:()=>joinScreen()}),row('Scores',{icon:'trophee',right:icon('droite'),onclick:scores}))]})}
 function scores(){const s=load('points',{}),part=g=>{const unit=JEUX[g].unite,e=Object.entries(s[g]||{}).sort((a,b)=>b[1]-a[1]);return e.length?[h('h2',{},JEUX[g].nom),list(...e.map(([n,p],i)=>row(n,{n:i+1,right:plural(p,unit)})))]:[]};
   const all=Object.keys(JEUX).flatMap(part);
   sheet('Scores',all.length?all:'Les scores apparaîtront après votre première partie.',[...(all.length?[['Remettre à zéro',()=>{save('points',{})},'red']]:[]),['Fermer',null,'alt']])}
@@ -164,5 +162,5 @@ const recharge=async()=>{try{await(await sw?.getRegistration())?.update()}catch{
 if(sw){const avant=!!sw.controller;sw.addEventListener('controllerchange',()=>{if(!avant)return;nouveau=true;if(libre())location.reload()});
   addEventListener('load',()=>sw.register('sw.js').then(r=>document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&!G)r.update().catch(()=>{})})).catch(()=>{}))}
 const invite=(new URLSearchParams(location.search).get('code')||'').toUpperCase().replace(/[^A-Z]/g,'').slice(0,4);
-['cfg-i','questions','used-q'].forEach(k=>{try{localStorage.removeItem(k)}catch{}});
+['cfg-i','questions','used-q','noms'].forEach(k=>{try{localStorage.removeItem(k)}catch{}});
 if(invite)joinScreen(invite);else{home();askResume()}
