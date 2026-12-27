@@ -199,3 +199,4 @@ svg.ombrage{position:absolute;fill:currentColor;color:currentColor}.carte>svg.om
 @media(prefers-color-scheme:dark){body[data-jeu]{--seg:rgba(255,255,255,.24)}}
 @media(max-width:350px){.marque{gap:8px}.marque>div{padding:0 10px 0 2px;gap:4px;font-size:15px;height:50px}.marque .vig{width:36px;height:42px}.marque b{font-size:23px}.heros h1{font-size:26px}}
 @media(max-height:620px){.time.anneau{width:138px;height:138px;font-size:40px;margin-top:10px}main.center .vig.grand{margin-bottom:12px;width:96px;height:96px;border-radius:29px}.eventail .coin svg.mini{display:none}.heros{height:120px;padding:16px 18px}.dosse{height:156px;width:120px}.dosse span{width:62px;height:62px;font-size:36px}.secret{min-height:240px;padding:18px 16px}}
+.tile svg.art{overflow:visible}

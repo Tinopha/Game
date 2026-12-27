@@ -30,7 +30,7 @@ const ART={...SCENE.art};
 ART.k=()=>{let s='';const c=[[0,197,40],[3,250,40],[2,303,40],[2,170.5,86],[4,223.5,86],[1,276.5,86],[0,329.5,86],[3,197,132],[0,250,132],[1,303,132]],z=3.06,d=c.map(([,x,y])=>'M'+[0,1,2,3,4,5].map(n=>{const a=(60*n-90)*Math.PI/180;return(x/z+10*Math.cos(a)).toFixed(1)+' '+(y/z+10*Math.sin(a)).toFixed(1)}).join('L')+'Z').join('');return`<g transform="scale(${z})"><path class="fonds" d="${d}"/><path class="ecume" d="${d}"/><path class="plage" d="${d}"/>${c.map(([t,x,y],i)=>caseIle(t,x/z,y/z,i)).join('')}<g transform="translate(73.200 23)" class="j0">${batiment(false)}</g><g transform="translate(90.400 23)" class="j1">${batiment(true)}</g></g>`};
 function tile(g,sub){const b=h('button',{class:'tile '+g,onclick:()=>{S.game=g;setup();lobby()}},h('b',{},JEUX[g].nom),h('span',{},sub));
   b.append(affiche(g));return b}
-function affiche(g,large){const s=document.createElementNS('http://www.w3.org/2000/svg','svg');s.setAttribute('viewBox',g==='k'?'0 0 360 136':'0 0 174 200');s.setAttribute('preserveAspectRatio',g==='k'||large?'xMaxYMax meet':'xMidYMax slice');s.setAttribute('class','art');s.setAttribute('aria-hidden','true');s.innerHTML=ART[g]();return s}
+function affiche(g,large){const s=document.createElementNS('http://www.w3.org/2000/svg','svg');s.setAttribute('viewBox',g==='k'?'0 0 360 136':'0 0 174 200');s.setAttribute('preserveAspectRatio',g==='k'||large?'xMaxYMax meet':'xMidYMax meet');s.setAttribute('class','art');s.setAttribute('aria-hidden','true');s.innerHTML=ART[g]();return s}
 /* Bandeau illustré en haut des réglages */
 const heros=g=>h('div',{class:'heros tile '+g},h('h1',{tabindex:-1},JEUX[g].nom),affiche(g,true));
 const abandon=()=>{clearTimeout(attente);attente=0;save('partie',null);save('invite',null);home()};
