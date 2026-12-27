@@ -1,5 +1,5 @@
 /* ---------- Outils ---------- */
-const BUILD='10';
+const BUILD='11';
 /* Bibliothèques chargées seulement pour jouer à plusieurs téléphones */
 const libs={},lib=(f,g)=>window[g]?Promise.resolve():libs[f]??=new Promise((ok,ko)=>{const s=document.createElement('script');s.src=f;s.onload=ok;s.onerror=()=>{delete libs[f];s.remove();ko()};document.head.append(s)});
 const avecPeer=(f,quoi)=>lib('peerjs.min.js','Peer').then(f,()=>sheet('Pas de connexion','Internet est nécessaire pour '+quoi+'.'));
@@ -185,7 +185,7 @@ function start(game,extra){S.run++;S.secrets={};
   G={game,ids:[...S.ids],names:Object.fromEntries(S.players.map(p=>[p.id,p.name])),dead:new Set(),...extra};awake()}
 
 /* ---------- Sauvegarde et reprise ---------- */
-const VERSION=6;
+const VERSION=7;
 /* Une seule écriture par tour, et tout de suite si l'appli passe en arrière-plan */
 let attente=0;
 function persist(){if(S.replay.length||attente)return;attente=setTimeout(ecrit,40)||1}
