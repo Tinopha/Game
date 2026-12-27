@@ -1,6 +1,9 @@
-const JEUX={u:{nom:'Undercover',min:3},l:{nom:'Loup-Garou',min:5}};
-const CFG={u:{under:1,white:0,timer:120,cats:Object.keys(MOTS),custom:true,auto:true,...load('cfg-u',{})},l:{loups:1,roles:[],timer:180,capitaine:true,voix:true,narrateur:'site',auto:true,...load('cfg-l',{})}};
-const keepCfg=()=>{save('cfg-u',CFG.u);save('cfg-l',CFG.l)};
+const JEUX={u:{nom:'Undercover',min:3,unite:'point'},l:{nom:'Loup-Garou',min:5,unite:'victoire'},i:{nom:'L’Intrus',min:3,unite:'point'},b:{nom:'Petit bac',min:2,unite:'point'},c:{nom:'Mots codés',min:4,unite:'victoire'}};
+const CFG={u:{under:1,white:0,timer:120,cats:Object.keys(MOTS),custom:true,auto:true,...load('cfg-u',{})},l:{loups:1,roles:[],timer:180,capitaine:true,voix:true,narrateur:'site',auto:true,...load('cfg-l',{})},
+ i:{manches:5,timer:120,reveler:true,...load('cfg-i',{})},b:{manches:3,timer:120,cats:CATS.slice(0,6),...load('cfg-b',{})},c:{...load('cfg-c',{})}};
+const keepCfg=()=>{for(const g in CFG)save('cfg-'+g,CFG[g])};
+const equipe=t=>S.players.filter(p=>p.eq===t);
+function equipes(){for(const p of S.players)if(!p.eq)p.eq=equipe('b').length<=equipe('r').length?'b':'r'}
 const mj=()=>CFG.l.narrateur==='joueur';
 const nb=g=>S.players.length-(g==='l'&&S.mode==='multi'&&mj()?1:0);/* l'hôte narrateur ne joue pas */
 function auto(){let n=nb('u');
@@ -9,29 +12,38 @@ function auto(){let n=nb('u');
 const rolesOn=()=>CFG.l.roles.filter(r=>S.mode==='solo'||mj()||!ROLES[r].solo);
 function problem(g){const n=nb(g);
   if(n<JEUX[g].min)return'Il faut au moins '+JEUX[g].min+' joueurs'+(g==='l'&&mj()?', sans le narrateur.':'.');
+  if(g==='c')return equipe('b').length<2||equipe('r').length<2?'Il faut au moins 2 joueurs par équipe.':'';
+  if(g==='b')return CFG.b.cats.length<2?'Choisis au moins 2 catégories.':'';
+  if(g==='i')return'';
   if(g==='u'){const b=CFG.u.under+CFG.u.white;return b<1?'Ajoute au moins un imposteur.':b>=n/2?'Trop d’imposteurs pour '+n+' joueurs.':''}
   const w=CFG.l.loups+rolesOn().includes('blanc');
   return w>=n/2?'Trop de loups pour '+n+' joueurs.':CFG.l.loups+rolesOn().length>n?'Il y a plus de rôles que de joueurs.':''}
 const canPlay=g=>!problem(g);
-function launch(g){keepCfg();const cfg=g==='u'?{...CFG.u}:{...CFG.l,roles:rolesOn()};
+function launch(g){keepCfg();const cfg={...CFG[g]};if(g==='l')cfg.roles=rolesOn();if(g==='c')cfg.eq=Object.fromEntries(S.players.map(p=>[p.id,p.eq]));
   return begin(g,cfg,{seed:Math.random()*2**31|0,log:[],ids:S.players.map(p=>p.id).filter(i=>!(i===0&&nb(g)<S.players.length))})}
 
 const ART={
-u:()=>{let s='';for(let r=0;r<2;r++)for(let c=0;c<6;c++)s+=`<circle cx="${40+c*56}" cy="${132+r*52}" r="17" fill="${r===0&&c===4?'#0071e3':'currentColor'}" opacity="${r===0&&c===4?1:.13}"/>`;return s},
-l:()=>'<circle cx="262" cy="158" r="78" fill="#f5f5f7"/><circle cx="234" cy="138" r="13" fill="#d9d9de"/><circle cx="284" cy="176" r="20" fill="#d9d9de"/><circle cx="276" cy="118" r="8" fill="#d9d9de"/>'};
-function tile(g,sub){const b=h('button',{class:'tile '+g,onclick:()=>{S.game=g;setup();lobby()}},h('b',{},JEUX[g].nom),h('span',{},sub));
-  const s=document.createElementNS('http://www.w3.org/2000/svg','svg');s.setAttribute('viewBox','0 0 360 218');s.setAttribute('preserveAspectRatio','xMidYMid slice');s.setAttribute('class','art');s.setAttribute('aria-hidden','true');s.innerHTML=ART[g]();b.append(s);return b}
+u:()=>{let s='';for(let r=0;r<2;r++)for(let c=0;c<4;c++)s+=`<circle cx="${27+c*40}" cy="${128+r*40}" r="13" fill="${r===0&&c===2?'#0071e3':'currentColor'}" opacity="${r===0&&c===2?1:.13}"/>`;return s},
+l:()=>'<circle cx="114" cy="158" r="54" fill="#f5f5f7"/><circle cx="94" cy="142" r="9" fill="#d9d9de"/><circle cx="128" cy="166" r="14" fill="#d9d9de"/><circle cx="122" cy="126" r="5" fill="#d9d9de"/>',
+i:()=>[0,1,2,3].map(k=>`<rect x="20" y="${108+k*22}" width="${k===2?62:134}" height="12" rx="6" fill="${k===2?'#ff9500':'currentColor'}" opacity="${k===2?1:.13}"/>`).join(''),
+b:()=>'<g fill="none" stroke="currentColor" stroke-width="1.5" opacity=".2"><path d="M20 184h134M92 156h62M92 128h62"/></g><text x="18" y="172" font-size="78" font-weight="700" fill="#34c759" font-family="-apple-system,Segoe UI,Roboto,sans-serif">B</text>',
+c:()=>{const k='bnrnbnrbnrxnrbnbrnbnrn';let s='';for(let r=0;r<2;r++)for(let c=0;c<8;c++){const x=k[r*8+c];s+=`<rect x="${20+c*41}" y="${88+r*30}" width="35" height="24" rx="6" fill="${{b:'#0071e3',r:'#e0383e',x:'currentColor',n:'currentColor'}[x]}" opacity="${x==='n'?.13:x==='x'?.85:1}"/>`}return s}};
+function tile(g,sub){const b=h('button',{class:'tile '+g,onclick:()=>{S.game=g;setup();lobby()}},h('b',{},JEUX[g].nom),h('span',{},sub)),w=g==='c';
+  const s=document.createElementNS('http://www.w3.org/2000/svg','svg');s.setAttribute('viewBox',w?'0 0 360 160':'0 0 174 200');s.setAttribute('preserveAspectRatio','xMidYMax meet');s.setAttribute('class','art');s.setAttribute('aria-hidden','true');s.innerHTML=ART[g]();b.append(s);return b}
 const abandon=()=>{save('partie',null);save('invite',null);home()};
 function askResume(){const p=saved(),i=load('invite');
   if(p)sheet('Partie en cours',(p.jeu?JEUX[p.jeu.g].nom:'Salon '+p.code)+', '+plural(p.players.length,'joueur')+'. Tu peux reprendre exactement où vous en étiez.',[['Reprendre',()=>resume()],['Abandonner',abandon,'red']]);
   else if(i&&Date.now()-i.at<216e5)sheet('Partie en cours','Tu jouais dans la partie '+i.code+'.',[['Revenir dans la partie',()=>join(i.name,i.code)],['Quitter la partie',abandon,'red']])}
 function home(){S.view='home';const p=saved(),i=load('invite');
-  screen({title:'Soirée Jeux',body:[h('div',{class:'gap'},tile('u','Trouve l’imposteur. Dès 3 joueurs.'),tile('l','Survis à la nuit. Dès 5 joueurs.')),
+  screen({title:'Soirée Jeux',body:[h('div',{class:'bento'},tile('u','Dès 3 joueurs'),tile('l','Dès 5 joueurs'),tile('i','Dès 3 joueurs'),tile('b','Dès 2 joueurs'),tile('c','Deux équipes, dès 4 joueurs')),
     list((S.peer||p||i&&Date.now()-i.at<216e5)&&row('Reprendre la partie',{icon:'reprise',sub:p?(p.jeu?JEUX[p.jeu.g].nom:'Salon '+p.code):i?'Partie '+i.code:null,right:icon('droite'),onclick:()=>S.peer?setup():askResume()}),row('Rejoindre une partie',{icon:'tels',sub:S.code?null:'Avec le code de l’hôte',right:icon('droite'),onclick:()=>joinScreen()}),row('Scores',{icon:'trophee',right:icon('droite'),onclick:scores}))]})}
-function scores(){const s=load('points',{u:{},l:{}}),part=(g,unit)=>{const e=Object.entries(s[g]).sort((a,b)=>b[1]-a[1]);return e.length?[h('h2',{},JEUX[g].nom),list(...e.map(([n,p],i)=>row(n,{n:i+1,right:plural(p,unit)})))]:[]};
-  const all=[...part('u','point'),...part('l','victoire')];
-  sheet('Scores',all.length?all:'Les scores apparaîtront après votre première partie.',[...(all.length?[['Remettre à zéro',()=>{save('points',{u:{},l:{}})},'red']]:[]),['Fermer',null,'alt']])}
+function scores(){const s=load('points',{}),part=g=>{const unit=JEUX[g].unite,e=Object.entries(s[g]||{}).sort((a,b)=>b[1]-a[1]);return e.length?[h('h2',{},JEUX[g].nom),list(...e.map(([n,p],i)=>row(n,{n:i+1,right:plural(p,unit)})))]:[]};
+  const all=Object.keys(JEUX).flatMap(part);
+  sheet('Scores',all.length?all:'Les scores apparaîtront après votre première partie.',[...(all.length?[['Remettre à zéro',()=>{save('points',{})},'red']]:[]),['Fermer',null,'alt']])}
 function rules(g){
+  if(g==='i')return sheet('L’Intrus',['Tout le monde reçoit la même question, sauf l’intrus, qui en a une presque identique. Personne ne sait qui c’est.\n\nChacun répond, puis les réponses s’affichent. Débattez, et votez pour démasquer l’intrus. S’il comprend que c’est lui, à lui de bluffer.',h('h2',{},'Les points'),list(row('Tu votes pour l’intrus',{right:'2 pts'}),row('L’intrus n’est pas démasqué',{right:'3 pts'})),h('p',{class:'small'},'Avec un seul téléphone, tout le groupe marque 2 points si l’intrus est démasqué.')]);
+  if(g==='b')return sheet('Petit bac',['Une lettre est tirée au sort. Trouve un mot commençant par cette lettre dans chaque catégorie.\n\nLe premier qui remplit tout arrête la manche : les autres ont encore 10 secondes. Avec un seul téléphone, on écrit sur papier et l’appli gère la lettre, le temps et les points.',h('h2',{},'Les points'),list(row('Réponse unique',{right:'10 pts'}),row('Même réponse qu’un autre',{right:'5 pts'}),row('Réponse fausse ou vide',{right:'0 pt'}))]);
+  if(g==='c')return sheet('Mots codés',['Deux équipes, 25 mots. Seuls les chefs connaissent la couleur de chaque mot.\n\nÀ son tour, le chef donne un seul mot et un nombre, par exemple « océan, 3 ». Son équipe révèle des mots un par un, au maximum un de plus que le nombre annoncé.',h('h2',{},'Quand un mot est révélé'),list(row('De ta couleur',{sub:'Vous pouvez continuer.'}),row('Neutre ou adverse',{sub:'Votre tour s’arrête.'}),row('Mot piège',{sub:'Vous perdez aussitôt.'})),h('p',{class:'small'},'La première équipe dont tous les mots sont trouvés gagne.')]);
   if(g==='u')return sheet('Undercover',['Presque tout le monde reçoit le même mot. L’Undercover en a un très proche, sans le savoir. Mr White n’en a pas.\n\nÀ chaque tour, donnez un indice, discutez, puis éliminez un joueur.',h('h2',{},'Qui gagne ?'),list(row('Civils',{sub:'Si tous les imposteurs sont éliminés.',right:'2 pts'}),row('Undercover',{sub:'S’il ne reste plus qu’un civil.',right:'10 pts'}),row('Mr White',{sub:'Comme l’Undercover, ou s’il devine le mot en étant éliminé.',right:'6 pts'}))]);
   sheet('Loup-Garou',['La nuit, les loups dévorent un villageois. Le jour, le village débat et élimine un suspect.\n\nL’appli peut mener le jeu, ou aider une personne qui joue le narrateur.',h('h2',{},'Les rôles'),list(...Object.keys(ROLES).map(r=>row(ROLES[r].nom,{icon:r,sub:ROLES[r].txt}))),h('h2',{},'Qui gagne ?'),h('p',{},'Le village, s’il élimine tous les loups. Les loups, dès qu’ils sont aussi nombreux que les villageois. Deux amoureux de camps opposés doivent finir seuls en vie.')])}
 
@@ -42,7 +54,7 @@ const seg=(items,val,set)=>h('div',{class:'seg'},...items.map(([v,l])=>h('button
 const TIMES=[[0,'Sans'],[60,'1 min'],[120,'2 min'],[180,'3 min'],[300,'5 min']];
 function setup(keep){S.view='setup';const g=S.game,c=CFG[g],re=()=>{keepCfg();setup(true)},set=(k,v,man)=>{c[k]=v;if(man)c.auto=false;re()};
   if(S.mode==='solo'&&!S.players.length)S.players=load('names',[]).map((name,i)=>({id:i,name}));
-  auto();const body=[h('div',{class:'gap'},seg([['solo','Un seul téléphone'],['multi','Chacun le sien']],S.mode,m=>{if(S.mode==='multi')closeRoom();S.mode=m;save('mode',m);S.players=[];setup(true)}))];
+  if(g==='c')equipes();auto();const body=[h('div',{class:'gap'},seg([['solo','Un seul téléphone'],['multi','Chacun le sien']],S.mode,m=>{if(S.mode==='multi')closeRoom();S.mode=m;save('mode',m);S.players=[];setup(true)}))];
   const room=S.mode==='solo'||S.peer;
   if(S.mode==='multi'&&!S.peer){
     const i=h('input',{class:'field',type:'text',maxlength:16,placeholder:'Ton prénom','aria-label':'Ton prénom',value:load('me',''),autocomplete:'off'});
@@ -54,18 +66,24 @@ function setup(keep){S.view='setup';const g=S.game,c=CFG[g],re=()=>{keepCfg();se
     else{const q=qrcode(0,'M');q.addData(url());q.make();const qr=h('div',{class:'qr',role:'img','aria-label':'QR code pour rejoindre'});qr.innerHTML=q.createSvgTag({cellSize:4,margin:0,scalable:true});
       body.push(h('div',{class:'share gap'},h('p',{},'Code de la partie'),h('div',{class:'code'},S.code),qr,link('Partager le lien',async()=>{try{if(navigator.share)await navigator.share({title:'Soirée Jeux',url:url()});else{await navigator.clipboard.writeText(url());sheet('Lien copié','Envoie-le à tes amis.')}}catch{}})))}}
   body.push(h('h2',{},S.players.length?plural(S.players.length,'joueur'):'Joueurs'));
-  const rows=S.players.map(p=>row(p.name,{icon:'user',sub:S.mode==='multi'?(p.id===0?(g==='l'&&mj()?'Hôte et narrateur, ne joue pas':'Hôte'):p.on?null:'Déconnecté'):null,right:!(S.mode==='multi'&&p.id===0)&&h('button',{class:'x','aria-label':'Retirer '+p.name,onclick:()=>{if(S.mode==='multi')return kick(p.id);S.players=S.players.filter(x=>x!==p);saveNames();re()}},icon('x'))}));
+  const rows=S.players.map(p=>row(p.name,{icon:'user',sub:S.mode==='multi'?(p.id===0?(g==='l'&&mj()?'Hôte et narrateur, ne joue pas':'Hôte'):p.on?null:'Déconnecté'):null,right:h('span',{class:'fin'},g==='c'&&h('button',{class:'pill e'+p.eq,'aria-label':p.name+' : '+EQ[p.eq]+', changer d’équipe',onclick:()=>{p.eq=p.eq==='b'?'r':'b';persist();re()}},EQ[p.eq]),!(S.mode==='multi'&&p.id===0)&&h('button',{class:'x','aria-label':'Retirer '+p.name,onclick:()=>{if(S.mode==='multi')return kick(p.id);S.players=S.players.filter(x=>x!==p);saveNames();re()}},icon('x')))}));
   if(S.mode==='solo'){const i=h('input',{type:'text',maxlength:16,placeholder:'Ajouter un joueur','aria-label':'Ajouter un joueur',autocomplete:'off',enterkeyhint:'done'});
     const add=()=>{const v=i.value.trim();if(!v)return i.focus();if(S.players.some(p=>p.name.toLowerCase()===v.toLowerCase())){i.select();return}
       S.players.push({id:Math.max(-1,...S.players.map(p=>p.id))+1,name:v});saveNames();re();document.querySelector('.row input').focus({preventScroll:true})};
     i.onkeydown=e=>{if(e.key==='Enter')add()};rows.push(h('div',{class:'row'},icon('plus'),i,h('button',{class:'link',onclick:add},'Ajouter')))}
   body.push(list(...rows));
   const n=nb(g),cap=Math.max(1,Math.ceil(n/2)-1);
-  if(g==='u'){
+  const manches=()=>list(stepper('Manches',c.manches,1,10,v=>set('manches',v),{icon:'reprise'}));
+  if(g==='i')body.push(h('h2',{},'Partie'),list(stepper('Manches',c.manches,1,10,v=>set('manches',v),{icon:'reprise'}),toggle('Révéler la question',c.reveler,v=>set('reveler',v),{icon:'aide',sub:'La question commune s’affiche pendant le débat'}),
+      row('Mes questions',{icon:'crayon',sub:plural(load('questions',[]).length,'paire'),right:icon('droite'),onclick:()=>mesPaires('questions','Mes questions','Quel est ton fromage préféré ? / Quel fromage sent le plus fort ?',90)})));
+  else if(g==='b'){const perso=load('cats',[]);body.push(h('h2',{},'Partie'),manches(),h('h2',{},'Catégories'),h('div',{class:'chips'},...[...CATS,...perso].map(k=>h('button',{'aria-pressed':String(c.cats.includes(k)),onclick:()=>set('cats',c.cats.includes(k)?c.cats.filter(x=>x!==k):[...c.cats,k])},k))),
+      h('div',{style:'margin-top:12px'},list(row('Mes catégories',{icon:'crayon',sub:plural(perso.length,'catégorie'),right:icon('droite'),onclick:mesCats}))))}
+  else if(g==='c')body.push(h('div',{class:'gap'},btn('Mélanger les équipes',()=>{shuffle(S.players,Math.random).forEach((p,i)=>p.eq=i%2?'r':'b');persist();re()},'alt')),h('p',{class:'small'},'Touche une équipe pour en changer. Les chefs sont tirés au sort à chaque partie.'));
+  else if(g==='u'){
     body.push(h('h2',{},'Imposteurs'),list(stepper('Undercover',c.under,0,cap,v=>set('under',v,1),{icon:'agent'}),stepper('Mr White',c.white,0,cap,v=>set('white',v,1),{icon:'aide'})),
       h('p',{class:'small'},c.auto?'Réglage conseillé selon le nombre de joueurs.':link('Revenir au réglage conseillé',()=>set('auto',true))),
       h('h2',{},'Mots'),h('div',{class:'chips'},...Object.keys(MOTS).map(k=>h('button',{'aria-pressed':String(c.cats.includes(k)),onclick:()=>set('cats',c.cats.includes(k)?c.cats.filter(x=>x!==k):[...c.cats,k])},k))),
-      h('div',{style:'margin-top:12px'},list(row('Mes mots',{icon:'crayon',sub:plural(load('custom',[]).length,'paire'),right:icon('droite'),onclick:mesMots}))))}
+      h('div',{style:'margin-top:12px'},list(row('Mes mots',{icon:'crayon',sub:plural(load('custom',[]).length,'paire'),right:icon('droite'),onclick:()=>mesPaires('custom','Mes mots','Soleil / Lune\nPrénom / Surnom',30)}))))}
   else{const sp=rolesOn();
     body.push(h('h2',{},'Narrateur'),seg([['site','L’appli'],['joueur','Une personne']],c.narrateur,v=>set('narrateur',v)),
       h('p',{class:'small'},!mj()?'L’appli mène la nuit et tout le monde joue.':S.mode==='multi'?'L’hôte raconte et ne joue pas. La nuit, les joueurs lui montrent leur choix du doigt et il le saisit. Les votes se font sur chaque téléphone.':'Le narrateur garde le téléphone et ne joue pas : ne l’ajoute pas aux joueurs. L’appli lui donne les phrases à lire et retient tout.'));
@@ -74,13 +92,15 @@ function setup(keep){S.view='setup';const g=S.game,c=CFG[g],re=()=>{keepCfg();se
       row('Villageois',{icon:'villageois',right:String(Math.max(0,n-c.loups-sp.length))})),
       h('p',{class:'small'},c.auto?'Composition conseillée selon le nombre de joueurs.':link('Revenir à la composition conseillée',()=>set('auto',true))),
       h('h2',{},'Options'),list(toggle('Capitaine',c.capitaine,v=>set('capitaine',v),{icon:'capitaine',sub:'Élu le premier jour, sa voix compte double'}),!mj()&&toggle('Voix du narrateur',c.voix,v=>set('voix',v),{icon:'bulle',sub:'L’appli annonce la nuit à voix haute'})))}
-  body.push(h('h2',{},'Temps de discussion'),seg(TIMES,c.timer,v=>set('timer',v)));
+  if(g!=='c')body.push(h('h2',{},g==='b'?'Temps pour écrire':'Temps de discussion'),seg(g==='b'?TIMES.slice(1):TIMES,c.timer,v=>set('timer',v)));
   if(S.mode==='multi')body.push(h('div',{class:'gap'},btn('Fermer la partie',()=>{closeRoom();setup()},'red')));
   const pb=problem(g),go=btn('Commencer',()=>launch(g));go.disabled=!!pb||(S.mode==='multi'&&!S.code);
   screen({title:JEUX[g].nom,body,keep,left:back(home),right:h('button',{class:'nav',onclick:()=>rules(g)},'Règles'),foot:[pb&&h('p',{style:'text-align:center;font-size:15px'},pb),go]})}
 const saveNames=()=>save('names',S.players.map(p=>p.name));
-function mesMots(){const t=h('textarea',{class:'field','aria-label':'Mes paires de mots',placeholder:'Soleil / Lune\nPrénom / Surnom'});t.value=load('custom',[]).map(p=>p.join(' / ')).join('\n');
-  sheet('Mes mots',['Une paire par ligne, séparée par une barre oblique.',t],[['Enregistrer',()=>{save('custom',t.value.split('\n').map(l=>l.split('/').map(s=>s.trim().slice(0,30))).filter(p=>p.length===2&&p[0]&&p[1]&&plain(p[0])!==plain(p[1])));setup(true)}],['Annuler',null,'alt']])}
+function mesPaires(cle,titre,ex,max){const t=h('textarea',{class:'field','aria-label':titre,placeholder:ex});t.value=load(cle,[]).map(p=>p.join(' / ')).join('\n');
+  sheet(titre,['Une paire par ligne, séparée par une barre oblique.',t],[['Enregistrer',()=>{save(cle,t.value.split('\n').map(l=>l.split('/').map(s=>s.trim().slice(0,max))).filter(p=>p.length===2&&p[0]&&p[1]&&plain(p[0])!==plain(p[1])));setup(true)}],['Annuler',null,'alt']])}
+function mesCats(){const t=h('textarea',{class:'field','aria-label':'Mes catégories',placeholder:'Personnage de dessin animé\nMot anglais'});const av=load('cats',[]);t.value=av.join('\n');
+  sheet('Mes catégories',['Une catégorie par ligne.',t],[['Enregistrer',()=>{const n=[...new Set(t.value.split('\n').map(s=>s.trim().slice(0,30)).filter(s=>s&&!CATS.includes(s)))];save('cats',n);CFG.b.cats=[...CFG.b.cats.filter(c=>!av.includes(c)||n.includes(c)),...n.filter(c=>!av.includes(c))];keepCfg();setup(true)}],['Annuler',null,'alt']])}
 function joinScreen(code=''){S.view='join';if(S.peer)closeRoom();
   const n=h('input',{class:'field',type:'text',maxlength:16,placeholder:'Ton prénom','aria-label':'Ton prénom',value:load('me',''),autocomplete:'off'}),c=h('input',{class:'field',type:'text',maxlength:4,placeholder:'Code à 4 lettres','aria-label':'Code à 4 lettres',value:code,autocapitalize:'characters',autocomplete:'off',style:'text-transform:uppercase'});
   const ok=()=>{const a=n.value.trim(),k=c.value.trim().toUpperCase();if(!a)return n.focus();if(k.length!==4)return c.focus();join(a,k)};

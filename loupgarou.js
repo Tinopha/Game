@@ -42,7 +42,7 @@ async function loupgarou(cfg){
   const n=G.ids.length,sp=cfg.roles,deck=[...Array(cfg.loups).fill('loup'),...sp];while(deck.length<n)deck.push('villageois');
   const d=shuffle(deck);G.role={};G.ids.forEach((id,i)=>G.role[id]=d[i]);
   const pack=G.ids.filter(isWolf);
-  for(const i of G.ids){const r=ROLES[G.role[i]];S.secrets[i]={big:r.nom,icon:G.role[i],text:r.txt+(isWolf(i)&&pack.length>1?'\nTa meute : '+pack.filter(x=>x!==i).map(N).join(', ')+'.':'')}}
+  for(const i of G.ids){const r=ROLES[G.role[i]];S.secrets[i]={nav:'Mon rôle',big:r.nom,icon:G.role[i],text:r.txt+(isWolf(i)&&pack.length>1?'\nTa meute : '+pack.filter(x=>x!==i).map(N).join(', ')+'.':'')}}
   await ask(G.ids,id=>({title:N(id),text:'Voici ta carte.',secret:S.secrets[id],actions:OK('C’est retenu')}));
   G.donne=true;
   if(G.mj&&S.mode==='solo')await show({icon:'user',title:'Au narrateur',text:'Rendez-lui le téléphone. À partir d’ici, lui seul regarde l’écran.',actions:OK('Je suis le narrateur')});

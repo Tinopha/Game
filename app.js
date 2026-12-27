@@ -9,7 +9,7 @@ const plural=(n,w)=>n+' '+w+(n>1?'s':'');
 function h(tag,props,...kids){const e=document.createElement(tag);
   for(const k in props||{}){const v=props[k];if(v==null||v===false)continue;
     if(k.startsWith('on'))e[k]=v;else if(k==='value')e.value=v;else e.setAttribute(k,v===true?'':v)}
-  e.append(...kids.flat().filter(k=>k!=null&&k!==false));return e}
+  e.append(...kids.flat().filter(k=>k!=null&&k!==false).map(k=>typeof k==='string'?k.replace(/ ([:?!»])/g,'\u00a0$1').replace(/« /g,'«\u00a0'):k));return e}
 function icon(n){const s=document.createElementNS('http://www.w3.org/2000/svg','svg');s.setAttribute('viewBox','0 0 24 24');s.setAttribute('class','i');s.setAttribute('aria-hidden','true');s.innerHTML=ICONS[n]||'';return s}
 const btn=(label,onclick,cls='')=>h('button',{class:'btn '+cls,onclick},label);
 const link=(label,onclick)=>h('button',{class:'link',onclick},label);
@@ -19,14 +19,14 @@ const list=(...rows)=>h('div',{class:'list'},...rows.filter(Boolean));
 
 /* ---------- Écran ---------- */
 const $app=document.getElementById('app');let tick;
-function screen({title,sub,icon:ic,body=[],foot=[],left,right,center,night,keep}){
+function screen({title,sub,pill,icon:ic,body=[],foot=[],left,right,center,night,keep}){
   clearInterval(tick);const y=scrollY;
   document.body.classList.toggle('night',!!night);
   document.querySelector('meta[name=theme-color]').content=getComputedStyle(document.body).getPropertyValue('--bg').trim();
   const t=title&&h('h1',{tabindex:-1},title);
   $app.className=keep?'':'in';if(!keep){$app.className='';void $app.offsetWidth;$app.className='in'}
   $app.replaceChildren(h('nav',{},left||h('span'),right||h('span')),
-    h('main',{class:center?'center':''},ic&&h('div',{class:'badge'},icon(ic)),t,sub&&h('p',{},sub),...body),
+    h('main',{class:center?'center':''},ic&&h('div',{class:'badge'},icon(ic)),pill&&h('div',{class:'pill e'+pill},EQ[pill]),t,sub&&h('p',{},sub),...body),
     ...(foot.filter(Boolean).length?[h('footer',{},...foot)]:[]));
   if(keep)scrollTo(0,y);else{scrollTo(0,0);t&&t.focus({preventScroll:true})}}
 function sheet(title,content,actions=[['Fermer',null,'alt']]){
@@ -39,7 +39,7 @@ const back=f=>h('button',{class:'nav',onclick:f,'aria-label':'Retour'},icon('gau
 function secretCard(s,seen){
   const c=h('div',{class:'secret',tabindex:0,role:'button','aria-label':'Maintenir pour révéler'},
     h('div',{class:'in1'},icon('cadenas'),'Maintiens appuyé pour révéler'),
-    h('div',{class:'in2'},s.icon&&h('div',{class:'badge'},icon(s.icon)),h('div',{class:'word'},s.big),s.text&&h('p',{},s.text)));
+    h('div',{class:'in2'},s.grille&&grid(s.grille),s.icon&&h('div',{class:'badge'},icon(s.icon)),s.big&&h('div',{class:'word'+(s.long?' long':'')},s.big),s.text&&h('p',{},s.text)));
   const open=()=>{c.classList.add('open');seen?.()},shut=()=>c.classList.remove('open');
   c.onpointerdown=e=>{e.preventDefault();try{c.setPointerCapture(e.pointerId)}catch{}open()};
   c.onpointerup=c.onpointercancel=c.onlostpointercapture=c.onblur=shut;c.oncontextmenu=e=>e.preventDefault();
@@ -47,21 +47,28 @@ function secretCard(s,seen){
 
 /* ---------- État ---------- */
 const S={mode:load('mode','solo'),game:'u',players:[],cur:null,run:0,log:[],replay:[],conns:{},code:null,peer:null,secrets:{},next:1};
-let G=null,seq=0;
+let G=null;
 const N=id=>G.names[id];
 const live=id=>G.ids.includes(id)&&!G.dead.has(id);
 const alive=()=>G.ids.filter(live);
 const opts=ids=>ids.map(i=>({v:i,label:N(i)}));
 
+/* Grille de mots */
+function grid(cases,tap){return h('div',{class:'grid'},...cases.map((c,i)=>h(tap&&!c.on?'button':'div',{class:'case '+(c.c?'k'+c.c:'')+(c.on?' on':''),'aria-pressed':tap&&!c.on?'false':null,onclick:tap&&!c.on?()=>tap(i):null},c.m)))}
+/* Brouillon du formulaire en cours : conservé si l'écran se redessine */
+let DRAFT={},hurry=null;
+const stepperBox=(label,get,set,min,max,pas=1)=>{const b=h('b',{},String(get()));const f=d=>()=>{set(Math.min(max,Math.max(min,get()+d)));b.textContent=get()};
+  return h('span',{class:'step'},h('button',{'aria-label':'Moins, '+label,onclick:f(-pas)},icon('moins')),b,h('button',{'aria-label':'Plus, '+label,onclick:f(pas)},icon('plus')))};
+
 /* ---------- Dessin d'une vue (identique chez l'hôte et les invités) ---------- */
 function draw(v,answer,o={}){
   const body=[],foot=[];let done=false;
-  const go=x=>{if(done||!answer)return;done=true;answer(x)};
-  if(v.left!=null){const end=Date.now()+v.left,t=h('div',{class:'time',role:'timer'});
-    const upd=()=>{const s=Math.max(0,Math.ceil((end-Date.now())/1000));t.textContent=(s/60|0)+':'+String(s%60).padStart(2,'0');
+  const go=x=>{if(done||!answer)return;done=true;answer(x)};let auto=null;hurry=null;
+  if(v.left!=null){let end=Date.now()+v.left,t=h('div',{class:'time',role:'timer'});
+    hurry=ms=>{end=Date.now()+ms};const upd=()=>{const s=Math.max(0,Math.ceil((end-Date.now())/1000));t.textContent=(s/60|0)+':'+String(s%60).padStart(2,'0');
       if(!s&&!t.classList.contains('end')){t.classList.add('end');navigator.vibrate?.([200,100,200])}};
-    upd();body.push(t);if(o.extend)body.push(h('div',{style:'text-align:center'},link('+ 1 minute',o.extend)));
-    setTimeout(()=>{clearInterval(tick);if(t.isConnected)tick=setInterval(upd,250)})}
+    upd();if(v.form)body.push(h('div',{class:'tete'},h('h1',{tabindex:-1,'aria-label':'Lettre '+v.lettre},v.lettre),t));else body.push(t);if(o.extend)body.push(h('div',{style:'text-align:center'},link('+ 1 minute',o.extend)));
+    setTimeout(()=>{clearInterval(tick);if(t.isConnected)tick=setInterval(()=>{upd();if(auto&&Date.now()>=end)auto()},250)})}
   if(v.dire)body.push(h('div',{class:'dire'},h('small',{},'À lire à voix haute'),v.dire));
   if(v.list)body.push(h('div',{class:'gap'},list(...v.list.map((r,i)=>row(r.label,{...r,n:v.numbered&&i+1})))));
   let ready=[];
@@ -75,62 +82,87 @@ function draw(v,answer,o={}){
     if(v.pick.none)foot.push(btn(v.pick.none,()=>go(null),'alt'))}
   if(v.input){const i=h('input',{class:'field',type:'text',maxlength:40,placeholder:v.input.placeholder,'aria-label':v.input.placeholder,autocomplete:'off'});
     const send=()=>i.value.trim()&&go(i.value.trim());i.onkeydown=e=>{if(e.key==='Enter')send()};body.push(i);foot.push(btn(v.input.confirm||'Valider',send))}
+  if(v.form){if(DRAFT.key!==o.key)DRAFT={key:o.key,vals:v.form.map(()=>'')};const d=DRAFT.vals,ok=btn('Stop, j’ai fini !',()=>go([...d]));
+    const maj=()=>ok.disabled=d.some(x=>!x.trim());maj();auto=()=>go([...d]);
+    body.push(h('div',{class:'gap'},list(...v.form.map((c,k)=>{const i=h('input',{type:'text',maxlength:40,autocomplete:'off',autocapitalize:'sentences',enterkeyhint:'next',value:d[k],'aria-label':c});
+      i.oninput=()=>{d[k]=i.value;maj()};i.onkeydown=e=>{if(e.key==='Enter'){const all=[...document.querySelectorAll('.champ input')];(all[k+1]||i).focus();if(!all[k+1])i.blur()}};
+      return h('label',{class:'row champ'},h('small',{},c),i)}))),h('p',{class:'small'},'À la fin du temps, tes réponses partent toutes seules.'));foot.push(ok)}
+  if(v.check){let sel=[...v.check.init];body.push(h('div',{class:'gap'},list(...v.check.options.map(p=>{const r=row(p.label,{sub:p.sub,right:h('span',{class:'dot'},icon('check')),attr:{'aria-pressed':String(sel.includes(p.v))},onclick:()=>{sel=sel.includes(p.v)?sel.filter(x=>x!==p.v):[...sel,p.v];r.setAttribute('aria-pressed',sel.includes(p.v))}});return r}))));foot.push(btn(v.check.confirm,()=>go(sel)))}
+  if(v.points){const p=Object.fromEntries(v.points.map(x=>[x.v,0]));body.push(h('div',{class:'gap'},list(...v.points.map(x=>row(x.label,{right:stepperBox(x.label,()=>p[x.v],n=>p[x.v]=n,0,v.max,5)})))));foot.push(btn('Valider',()=>go(p)))}
+  if(v.indice){let n=1;const i=h('input',{class:'field',type:'text',maxlength:24,placeholder:'Ton indice, en un mot','aria-label':'Ton indice, en un mot',autocomplete:'off'}),err=h('p',{class:'small err',role:'alert'});
+    body.push(i,err,h('div',{style:'margin-top:12px'},list(row('Nombre de mots visés',{right:stepperBox('Nombre de mots visés',()=>n,x=>n=x,1,9)}))));
+    foot.push(btn('Donner l’indice',()=>{const t=i.value.trim();if(!t)return i.focus();if(/\s/.test(t)){err.textContent='Un seul mot, sans espace.';return}if(v.indice.interdits.some(m=>plain(m)===plain(t))){err.textContent='Ce mot est dans la grille.';return}go({t,n})}))}
+  if(v.grille){let sel=null;const ok=v.choix&&btn('Révéler ce mot',()=>go(sel));if(ok)ok.disabled=true;
+    const g=grid(v.grille,v.choix&&answer?i=>{sel=i;[...g.children].forEach((e,k)=>{if(e.tagName==='BUTTON')e.setAttribute('aria-pressed',k===i)});ok.disabled=false;ok.textContent='Révéler '+v.grille[i].m}:null);
+    if(v.indice)body.unshift(g);else body.push(g);if(ok&&answer){foot.push(ok);if(v.none)foot.push(btn(v.none,()=>go(null),'alt'))}}
   for(const a of v.actions||[]){const b=btn(a.label,()=>go(a.v),a.cls||'');if(v.secret){b.disabled=true;ready.push(b)}foot.push(b)}
   if(v.note)body.push(h('p',{class:'small'},v.note));
   if(o.skip)foot.push(btn('Continuer sans attendre',o.skip,'alt'));
-  screen({title:v.title,sub:v.text,icon:v.icon,body,foot,left:o.left,right:o.right,night:v.night,keep:o.keep,center:!v.list&&!v.pick&&!v.secret&&!v.input&&!v.dire})}
+  screen({title:v.title,sub:v.text,pill:v.pill,icon:v.icon,body,foot,left:o.left,right:o.right,night:v.night,keep:o.keep,center:!v.list&&!v.pick&&!v.secret&&!v.input&&!v.dire&&!v.form&&!v.check&&!v.points&&!v.grille})}
 
 /* ---------- Moteur : show() = écran commun, ask() = réponses privées ---------- */
 function settle(c,v){if(S.cur!==c||c.done)return;c.done=true;S.log.push(v??null);persist();c.res(v)}
 /* En reprise, les réponses déjà données sont rejouées sans rien afficher */
 function known(){if(!S.replay.length)return;const v=S.replay.shift();S.log.push(v);return{v}}
-function open_(c){return new Promise(res=>{const p=S.part;S.part=null;S.cur={...c,res,key:++seq};
+function open_(c){return new Promise(res=>{const p=S.part;S.part=null;S.cur={...c,res,key:S.seed+'-'+S.log.length};
   if(c.pub&&c.view.timer)S.cur.end=p?.end||Date.now()+c.view.timer*1000;
+  if(c.limite)S.cur.end=p?.end?Math.max(p.end,Date.now()+20000):Date.now()+c.limite*1000;
   if(!c.pub){S.cur.ans={};if(p?.ans)for(const i of c.ids)if(i in p.ans&&valid(c.viewOf(i),p.ans[i]))S.cur.ans[i]=p.ans[i]}
   persist();push()})}
 /* cache : ce que voient les invités quand l'écran est réservé au narrateur */
 async function show(view,cache){const k=known();return k?k.v:open_({pub:true,view,cache})}
-async function ask(ids,viewOf,idle){
+async function ask(ids,viewOf,idle,o){
   if(S.mode==='solo'){const a={};
     for(const id of ids){await show({icon:'user',title:N(id),text:'Passe le téléphone à '+N(id)+'.\nLes autres ne regardent pas.',actions:[{v:1,label:'Je suis '+N(id)}]});a[id]=await show(viewOf(id))}
     return a}
   if(!ids.length)return{};
-  const k=known();return k?k.v:open_({ids,viewOf,idle})}
+  const k=known();return k?k.v:open_({ids,viewOf,idle,...o})}
 const pause=ms=>{if(S.replay.length)return Promise.resolve();const r=S.run;return new Promise(res=>setTimeout(()=>{if(r===S.run)res()},ms))};
 const timed=v=>S.cur.end?{...v,left:Math.max(0,S.cur.end-Date.now())}:v;
 function packet(id){const c=S.cur;
-  if(!G)return{view:{icon:'check',title:'Tu es dans la partie',text:'L’hôte va lancer '+(S.game==='u'?'Undercover':'Loup-Garou')+'.',list:S.players.map(p=>({label:p.name,icon:'user'}))}};
+  if(!G)return{view:{icon:'check',title:'Tu es dans la partie',text:'L’hôte va lancer '+JEUX[S.game].nom+'.',list:S.players.map(p=>({label:p.name,icon:'user'}))}};
   if(id===0&&G.mj&&c&&!c.pub){const l=c.ids.filter(i=>!(i in c.ans)).length;return{view:{icon:'tels',title:'Les joueurs répondent',text:'En attente de '+plural(l,'joueur')+'.',night:c.idle?.night}}}
   if(!G.ids.includes(id))return{view:{icon:'soleil',title:'Partie en cours',text:'Tu joueras à la prochaine.'}};
   const me=S.secrets[id];if(!c||c.done&&!c.pub)return{view:{title:'Un instant…'},me};
   if(c.pub&&c.cache)return{view:c.cache,me};
-  if(c.pub){const{actions,pick,input,dire,...v}=c.view;return{view:timed({...v,note:'L’hôte fait avancer la partie.'}),me}}
-  if(c.ids.includes(id)&&!(id in c.ans))return{view:c.viewOf(id),act:true,key:c.key,me};
+  if(c.pub){const{actions,pick,input,dire,check,points,choix,none,...v}=c.view;if(check)v.list=check.options.map(o=>({label:o.label,sub:o.sub}));return{view:timed({...v,note:'L’hôte fait avancer la partie.'}),me}}
+  if(c.ids.includes(id)&&!(id in c.ans))return{view:timed(c.viewOf(id)),act:true,key:c.key,me};
   const left=c.ids.filter(i=>!(i in c.ans)).length;
-  return{view:c.idle||{icon:'check',title:'C’est noté',text:'En attente de '+plural(left,'joueur')+'.'},me}}
+  return{view:(typeof c.idle==='function'?c.idle(id):c.idle)||{icon:'check',title:'C’est noté',text:'En attente de '+plural(left,'joueur')+'.'},me}}
 function push(){if(S.mode==='multi')for(const p of S.players)if(p.id)send(p.id,packet(p.id));drawHost()}
 function send(id,m){const c=S.conns[id];if(c?.open)c.send(m)}
 function drawHost(){const c=S.cur;if(!c)return;
-  const o={left:h('button',{class:'nav',onclick:askQuit},'Quitter'),right:peek()};
+  const o={left:h('button',{class:'nav',onclick:askQuit},'Quitter'),right:peek(),key:c.key};
   if(c.pub)return draw(timed(c.view),v=>settle(c,v),{...o,extend:c.end&&(()=>{c.end=Math.max(Date.now(),c.end)+60000;persist();push()})});
   const p=packet(0);
   draw(p.view,p.act?v=>receive(0,v,c.key):null,{...o,skip:!p.act&&(()=>sheet('Continuer sans attendre ?','Les joueurs qui n’ont pas répondu passent leur tour.',[['Continuer',()=>{settle(c,c.ans)}],['Attendre',null,'alt']]))})}
-function valid(v,x){if(v.pick){const ok=y=>v.pick.options.some(p=>p.v===y),n=v.pick.n||1;
+function valid(v,x){
+  if(v.form)return Array.isArray(x)&&x.length===v.form.length&&x.every(s=>typeof s==='string'&&s.length<=40);
+  if(v.check)return Array.isArray(x)&&new Set(x).size===x.length&&x.every(i=>v.check.options.some(o=>o.v===i));
+  if(v.points)return!!x&&v.points.every(p=>Number.isInteger(x[p.v])&&x[p.v]>=0&&x[p.v]<=v.max);
+  if(v.indice)return!!x&&typeof x.t==='string'&&x.t.length>0&&x.t.length<=24&&Number.isInteger(x.n)&&x.n>0&&x.n<10;
+  if(v.choix)return x===null?!!v.none:Number.isInteger(x)&&!!v.grille[x]&&!v.grille[x].on;
+  if(v.pick){const ok=y=>v.pick.options.some(p=>p.v===y),n=v.pick.n||1;
     if(x===null)return!!v.pick.none;return n===1?ok(x):Array.isArray(x)&&x.length===n&&new Set(x).size===n&&x.every(ok)}
   if(v.input)return typeof x==='string'&&x.length<=40;return(v.actions||[]).some(a=>a.v===x)}
 function receive(id,x,key){const c=S.cur;
   if(!c||c.pub||c.done||c.key!==key||!c.ids.includes(id)||id in c.ans||!valid(c.viewOf(id),x))return;
-  c.ans[id]=x;if(c.ids.every(i=>i in c.ans))return settle(c,c.ans);persist();
+  c.ans[id]=x;if(c.premier||c.ids.every(i=>i in c.ans))return settle(c,c.ans);
+  if(c.limite&&Object.keys(c.ans).length===1&&c.end-Date.now()>10000){c.end=Date.now()+10000;for(const i of c.ids)if(i&&!(i in c.ans))send(i,{hurry:10000,key:c.key});if(!(0 in c.ans))hurry?.(10000)}
+  persist();
   for(const p of S.players)if(p.id&&(p.id===id||p.id in c.ans))send(p.id,packet(p.id));
   if(id===0||0 in c.ans||G.mj||!c.ids.includes(0))drawHost()}
 
+/* Fin du temps : on laisse 3 s aux réponses pour arriver, puis on continue */
+setInterval(()=>{const c=S.cur;if(c?.limite&&!c.done&&Date.now()>c.end+3000)settle(c,c.ans)},500);
+
 /* Revoir son mot / son rôle */
-function peek(){if(!G||!Object.keys(S.secrets).length)return;
+function peek(){if(G?.game==='c'&&S.mode==='solo'&&G.cle)return h('button',{class:'nav',onclick:()=>sheet('Clé des chefs',['Seuls '+N(G.chef.b)+' et '+N(G.chef.r)+' regardent.',secretCard({grille:G.cle()})])},'Clé');
+  if(!G||!Object.keys(S.secrets).length)return;
   if(G.mj)return G.donne&&h('button',{class:'nav',onclick:()=>sheet('Tous les rôles',list(...G.ids.map(i=>row(N(i),{icon:G.role[i],off:!live(i),sub:[nom(i),!live(i)&&'mort',G.lovers?.includes(i)&&'amoureux',G.captain===i&&'Capitaine'].filter(Boolean).join(', ')}))))},'Rôles');
   if(S.mode==='solo'&&!G.donne)return;
-  const lab=G.game==='u'?'mot':'rôle';
-  if(S.mode==='multi')return S.secrets[0]&&h('button',{class:'nav',onclick:()=>sheet('Ton '+lab,secretCard(S.secrets[0]))},'Mon '+lab);
-  return h('button',{class:'nav',onclick:()=>{const d=sheet('Qui veut revoir son '+lab+' ?',list(...alive().map(i=>row(N(i),{icon:'user',right:icon('droite'),onclick:()=>{d.close();sheet(N(i),secretCard(S.secrets[i]))}}))))}},'Revoir')}
+  if(S.mode==='multi')return S.secrets[0]&&h('button',{class:'nav',onclick:()=>sheet(S.secrets[0].nav,secretCard(S.secrets[0]))},S.secrets[0].nav);
+  return h('button',{class:'nav',onclick:()=>{const d=sheet('Qui veut revoir sa carte ?',list(...alive().map(i=>row(N(i),{icon:'user',right:icon('droite'),onclick:()=>{d.close();sheet(N(i),secretCard(S.secrets[i]))}}))))}},'Revoir')}
 function askQuit(){sheet('Quitter la partie ?','La manche en cours sera perdue.',[['Quitter',stop,'red'],['Continuer à jouer',null,'alt']])}
 function stop(){S.run++;G=null;S.cur=null;S.secrets={};S.log=[];S.replay=[];S.part=null;R=Math.random;window.speechSynthesis?.cancel();persist();setup();lobby()}
 function lobby(){if(S.mode==='multi')for(const p of S.players)if(p.id)send(p.id,packet(p.id))}
@@ -138,14 +170,14 @@ function start(game,extra){S.run++;S.secrets={};
   G={game,ids:[...S.ids],names:Object.fromEntries(S.players.map(p=>[p.id,p.name])),dead:new Set(),...extra};awake()}
 
 /* ---------- Sauvegarde et reprise ---------- */
-const VERSION=3;
+const VERSION=4;
 function persist(){if(S.replay.length)return;
   if(!G&&(S.mode==='solo'||!S.code))return save('partie',null);
-  const c=S.cur;save('partie',{version:VERSION,at:Date.now(),mode:S.mode,game:S.game,code:S.code,next:S.next,players:S.players.map(({id,name,token})=>({id,name,token})),
+  const c=S.cur;save('partie',{version:VERSION,at:Date.now(),mode:S.mode,game:S.game,code:S.code,next:S.next,players:S.players.map(({id,name,token,eq})=>({id,name,token,eq})),
     jeu:G&&{g:G.game,cfg:S.cfg,seed:S.seed,ids:S.ids,log:S.log,pair:S.pair,scored:S.scored,part:c&&!c.done?{ans:c.ans,end:c.end}:null}})}
 const saved=()=>{const p=load('partie');return p&&p.version===VERSION&&Date.now()-p.at<864e5?p:null};
 function begin(g,cfg,o){S.cur=null;S.cfg=cfg;S.seed=o.seed;S.ids=o.ids;S.log=[];S.replay=[...o.log];S.part=o.part||null;S.pair=o.pair||null;S.scored=!!o.scored;R=seeded(S.seed);
-  return(g==='u'?undercover:loupgarou)(cfg)}
+  return{u:undercover,l:loupgarou,i:intrus,b:petitbac,c:motscodes}[g](cfg)}
 function resume(){const p=saved();if(!p)return home();
   S.mode=p.mode;save('mode',p.mode);S.game=p.game;S.players=p.players.map(x=>({...x,on:x.id===0}));S.next=p.next;S.conns={};S.code=p.code;S.view='setup';
   if(p.mode==='multi'){if(!window.Peer)return sheet('Pas de connexion','Internet est nécessaire pour reprendre cette partie.');connectHost()}
@@ -203,11 +235,11 @@ function join(name,code){if(!window.Peer)return sheet('Pas de connexion','Intern
     peer.on('open',mine(()=>{const c=peer.connect(PREFIX+code,{reliable:true});
       c.on('open',mine(()=>{clearTimeout(to);g.ok=true;g.tries=0;g.vu=Date.now();c.send({join:name,token});awake()}));
       c.on('close',mine(again));
-      c.on('data',mine(m=>{g.vu=Date.now();if(m.ping)return;g.w8=0;if(m.kick){leave();return sheet('Partie quittée','L’hôte t’a retiré de la partie.')}
+      c.on('data',mine(m=>{g.vu=Date.now();if(m.ping)return;if(m.hurry){if(DRAFT.key===m.key)hurry?.(m.hurry);return}g.w8=0;if(m.kick){leave();return sheet('Partie quittée','L’hôte t’a retiré de la partie.')}
         document.querySelectorAll('dialog').forEach(d=>d.close());
         const keep=last===m.view.title&&!m.act;last=m.view.title;
-        const right=m.me&&h('button',{class:'nav',onclick:()=>sheet(m.me.mot?'Ton mot':'Ton rôle',secretCard(m.me))},m.me.mot?'Mon mot':'Mon rôle');
-        draw(m.view,m.act?v=>{screen({center:true,icon:'check',title:'C’est noté',left:quit,right,night:m.view.night});c.send({v,key:m.key})}:null,{left:quit,right,keep})}))}))}
+        const right=m.me&&h('button',{class:'nav',onclick:()=>sheet(m.me.nav,secretCard(m.me))},m.me.nav);
+        draw(m.view,m.act?v=>{screen({center:true,icon:'check',title:'C’est noté',left:quit,right,night:m.view.night});c.send({v,key:m.key})}:null,{left:quit,right,keep,key:m.key})}))}))}
   g.w=setInterval(()=>{if(guest===g&&g.vu&&!g.t&&Date.now()-g.vu>10000){g.vu=0;again()}},2000);
   go()}
 let lock;async function awake(){try{lock=await navigator.wakeLock?.request('screen')}catch{}}
