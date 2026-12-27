@@ -55,6 +55,16 @@ const opts=ids=>ids.map(i=>({v:i,label:N(i)}));
 
 /* Grille de mots */
 function grid(cases,tap){return h('div',{class:'grid'},...cases.map((c,i)=>h(tap&&!c.on?'button':'div',{class:'case '+(c.c?'k'+c.c:'')+(c.on?' on':''),'aria-pressed':tap&&!c.on?'false':null,onclick:tap&&!c.on?()=>tap(i):null},c.m)))}
+/* Cartes et tables de jeu */
+const carte=(c,tap,cls='')=>h(tap?'button':'div',{class:'carte c-'+c.c+' '+cls,'aria-pressed':tap?'false':null,'aria-label':[c.l,c.nom,TEINTE[c.c]].filter(Boolean).join(' '),onclick:tap},c.l?h('b',{class:c.l.length>2?'petit':''},c.l):icon(c.ic),c.nom&&h('small',{},c.nom));
+function tableCartes(t){return h('div',{class:'table'},
+  h('div',{class:'joueurs'},...t.joueurs.map((j,i)=>[i>0&&h('i',{'aria-hidden':'true'},t.sens>0?'›':'‹'),h('span',{class:(j.tour?'tour':'')+(j.hors?' hors':'')},j.nom,h('b',{},j.hors?'éliminé':String(j.n)))]).flat()),
+  h('div',{class:'centre'},h('div',{class:'carte dos'},h('b',{},String(t.pioche)),h('small',{},'Pioche')),carte(t.tas),
+    (t.coul||t.dette>0)&&h('div',{class:'etat'},t.coul&&h('span',{class:'coul c-'+t.coul},TEINTE[t.coul]),t.dette>0&&h('span',{class:'dette'},'+'+t.dette))))}
+const ton=v=>v==null?'cache':v<0?'n':v===0?'zero':v<5?'bas':v<9?'moyen':'haut';
+const plateau=(p,tap)=>h('div',{class:'plateau'+(p.tour?' tour':'')},h('div',{class:'nom'},h('span',{},p.nom),h('span',{},String(p.total))),
+  h('div',{class:'douze'},...p.cartes.map((c,i)=>c?h(tap?'button':'div',{class:'num '+ton(c.v),'aria-pressed':tap?'false':null,'aria-label':c.v==null?'Carte cachée':String(c.v),onclick:tap?()=>tap(i):null},c.v==null?'':String(c.v).replace('-','−')):h('div',{class:'num vide'}))));
+
 /* Brouillon du formulaire en cours : conservé si l'écran se redessine */
 let DRAFT={},hurry=null;
 const stepperBox=(label,get,set,min,max,pas=1)=>{const b=h('b',{},String(get()));const f=d=>()=>{set(Math.min(max,Math.max(min,get()+d)));b.textContent=get()};
@@ -95,10 +105,25 @@ function draw(v,answer,o={}){
   if(v.grille){let sel=null;const ok=v.choix&&btn('Révéler ce mot',()=>go(sel));if(ok)ok.disabled=true;
     const g=grid(v.grille,v.choix&&answer?i=>{sel=i;[...g.children].forEach((e,k)=>{if(e.tagName==='BUTTON')e.setAttribute('aria-pressed',k===i)});ok.disabled=false;ok.textContent='Révéler '+v.grille[i].m}:null);
     if(v.indice)body.unshift(g);else body.push(g);if(ok&&answer){foot.push(ok);if(v.none)foot.push(btn(v.none,()=>go(null),'alt'))}}
+  if(v.table)body.push(tableCartes(v.table));
+  if(v.main){let sel=null,coul=null,cib=null,dit=false;const extra=h('div',{class:'extra'}),ok=v.cartes&&btn('Jouer',()=>{const x={k:sel.k};if(sel.coul)x.coul=coul;if(sel.cib)x.cible=cib;if(dit)x.dit=1;go(x)});
+    const maj=()=>{ok.disabled=!sel||sel.coul&&!coul||sel.cib&&cib==null;
+      extra.replaceChildren(...[sel?.coul&&h('div',{class:'choix'},...v.couleurs.map(c=>h('button',{class:'c-'+c,'aria-pressed':String(c===coul),onclick:()=>{coul=c;maj()}},TEINTE[c]))),
+        sel?.cib&&h('div',{class:'choix cibles'},...v.cibles.map(c=>h('button',{'aria-pressed':String(c.v===cib),onclick:()=>{cib=c.v;maj()}},c.label))),
+        sel?.reste===1&&h('div',{class:'list'},row('Annoncer « Plus qu’une ! »',{sub:'Sinon, tu pioches 2 cartes',right:h('span',{class:'sw'}),attr:{role:'switch','aria-checked':String(dit)},onclick:()=>{dit=!dit;maj()}}))].filter(Boolean))};
+    const els=v.main.map(c=>carte(c,v.cartes&&c.ok&&answer?()=>{sel=c;dit=false;els.forEach((e,i)=>e.tagName==='BUTTON'&&e.setAttribute('aria-pressed',v.main[i]===c));maj()}:null,v.cartes&&!c.ok?'non':''));
+    body.push(h('div',{class:'main'},...els));if(ok&&answer){maj();foot.push(extra);if(v.main.some(c=>c.ok))foot.push(ok);if(v.passe)foot.push(btn(v.passe,()=>go({p:1}),'alt'))}}
+  if(v.plateaux){let sel=null,m='e';const moi=v.plateaux[0],ok=v.place&&btn('Remplacer',()=>go({i:sel,m}));
+    if(v.tas!=null||v.tenue!=null)body.push(h('div',{class:'centre'},v.tenue!=null&&h('div',{class:'legende'},h('div',{class:'num grand '+ton(v.tenue)},String(v.tenue).replace('-','−')),'En main'),v.tas!=null&&h('div',{class:'legende'},h('div',{class:'num grand '+ton(v.tas)},String(v.tas).replace('-','−')),'Défausse')));
+    let g;const etat=()=>{const c=moi.cartes[sel];ok.disabled=sel==null||m==='r'&&c.v!=null;ok.textContent=m==='e'?'Remplacer':'Défausser et retourner';if(modes)[...modes.children].forEach((b,i)=>b.setAttribute('aria-pressed',(i?'r':'e')===m));
+      [...g.querySelectorAll('.num')].forEach((e,i)=>{if(e.tagName==='BUTTON'){e.setAttribute('aria-pressed',i===sel);e.classList.toggle('non',m==='r'&&moi.cartes[i].v!=null)}})};
+    const modes=v.place?.libre&&answer&&h('div',{class:'seg gap'},...[['e','Remplacer'],['r','Retourner une carte']].map(([k,l])=>h('button',{onclick:()=>{m=k;etat()}},l)));
+    if(modes)body.push(modes);g=plateau(moi,v.place&&answer?i=>{sel=i;etat()}:null);body.push(g,h('div',{class:'autres'},...v.plateaux.slice(1).map(p=>plateau(p))));
+    if(ok&&answer){etat();foot.push(ok)}}
   for(const a of v.actions||[]){const b=btn(a.label,()=>go(a.v),a.cls||'');if(v.secret){b.disabled=true;ready.push(b)}foot.push(b)}
   if(v.note)body.push(h('p',{class:'small'},v.note));
   if(o.skip)foot.push(btn('Continuer sans attendre',o.skip,'alt'));
-  screen({title:v.title,sub:v.text,pill:v.pill,icon:v.icon,body,foot,left:o.left,right:o.right,night:v.night,keep:o.keep,center:!v.list&&!v.pick&&!v.secret&&!v.input&&!v.dire&&!v.form&&!v.check&&!v.points&&!v.grille})}
+  screen({title:v.title,sub:v.text,pill:v.pill,icon:v.icon,body,foot,left:o.left,right:o.right,night:v.night,keep:o.keep,center:!v.list&&!v.pick&&!v.secret&&!v.input&&!v.dire&&!v.form&&!v.check&&!v.points&&!v.grille&&!v.table&&!v.main&&!v.plateaux})}
 
 /* ---------- Moteur : show() = écran commun, ask() = réponses privées ---------- */
 function settle(c,v){if(S.cur!==c||c.done)return;c.done=true;S.log.push(v??null);persist();c.res(v)}
@@ -137,6 +162,8 @@ function drawHost(){const c=S.cur;if(!c)return;
   const p=packet(0);
   draw(p.view,p.act?v=>receive(0,v,c.key):null,{...o,skip:!p.act&&(()=>sheet('Continuer sans attendre ?','Les joueurs qui n’ont pas répondu passent leur tour.',[['Continuer',()=>{settle(c,c.ans)}],['Attendre',null,'alt']]))})}
 function valid(v,x){
+  if(v.cartes){if(!x||typeof x!=='object')return false;if(x.p)return!!v.passe;const c=v.main.find(c=>c.k===x.k);return!!c&&c.ok&&(!c.coul||v.couleurs.includes(x.coul))&&(!c.cib||v.cibles.some(j=>j.v===x.cible))}
+  if(v.place){const c=x&&v.plateaux[0].cartes[x.i];return!!c&&Number.isInteger(x.i)&&(x.m==='e'||x.m==='r'&&v.place.libre&&c.v==null)}
   if(v.form)return Array.isArray(x)&&x.length===v.form.length&&x.every(s=>typeof s==='string'&&s.length<=40);
   if(v.check)return Array.isArray(x)&&new Set(x).size===x.length&&x.every(i=>v.check.options.some(o=>o.v===i));
   if(v.points)return!!x&&v.points.every(p=>Number.isInteger(x[p.v])&&x[p.v]>=0&&x[p.v]<=v.max);
@@ -177,7 +204,7 @@ function persist(){if(S.replay.length)return;
     jeu:G&&{g:G.game,cfg:S.cfg,seed:S.seed,ids:S.ids,log:S.log,pair:S.pair,scored:S.scored,part:c&&!c.done?{ans:c.ans,end:c.end}:null}})}
 const saved=()=>{const p=load('partie');return p&&p.version===VERSION&&JEUX[p.game]&&(!p.jeu||JEUX[p.jeu.g])&&Date.now()-p.at<864e5?p:null};
 function begin(g,cfg,o){S.cur=null;S.cfg=cfg;S.seed=o.seed;S.ids=o.ids;S.log=[];S.replay=[...o.log];S.part=o.part||null;S.pair=o.pair||null;S.scored=!!o.scored;R=seeded(S.seed);
-  return{u:undercover,l:loupgarou,b:petitbac,c:motscodes}[g](cfg)}
+  return{u:undercover,l:loupgarou,b:petitbac,c:motscodes,p:plusquune,d:douze}[g](cfg)}
 function resume(){const p=saved();if(!p)return home();
   S.mode=p.mode;save('mode',p.mode);S.game=p.game;S.players=p.players.map(x=>({...x,on:x.id===0}));S.next=p.next;S.conns={};S.code=p.code;S.view='setup';
   if(p.mode==='multi'){if(!window.Peer)return sheet('Pas de connexion','Internet est nécessaire pour reprendre cette partie.');connectHost()}
